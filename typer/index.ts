@@ -32,9 +32,21 @@ export type VaerOyeblikk = Vaerverdier & {
   hentet: string;
 };
 
+// Oppsummering av én dag i varselet.
+export type Dagsvarsel = {
+  dato: string; // ÅÅÅÅ-MM-DD i lokal tid
+  tempMin: number;
+  tempMaks: number;
+  nedbor: number; // mm for dagen, så langt varselet går
+  vindMaks: number; // m/s
+  vindFra: number; // retningen ved sterkest vind
+  symbol: string | null; // typisk vær midt på dagen
+};
+
 export type Vaerdata = {
   naa: VaerPunkt;
-  kommende: VaerPunkt[];
+  timer: VaerPunkt[]; // time for time, ca. 48 timer framover
+  dager: Dagsvarsel[]; // opptil 9 dager, i dag først
   hentet: number; // ms siden 1970
   utloper: number; // ms siden 1970
   fraBuffer: boolean;

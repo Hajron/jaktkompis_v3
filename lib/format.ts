@@ -13,6 +13,28 @@ function toSifre(tall: number): string {
   return String(tall).padStart(2, '0');
 }
 
+// «2026-12-13» i lokal tid. Brukes til å gruppere varselet per dag.
+export function lokalDato(tid: Tidspunkt): string {
+  const d = new Date(tid);
+  return `${d.getFullYear()}-${toSifre(d.getMonth() + 1)}-${toSifre(d.getDate())}`;
+}
+
+const ukedager = ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag'];
+
+// «I dag», «I morgen» eller «Tirsdag 15. des.» fra en dato som «2026-12-15».
+export function formatDagNavn(dato: string): string {
+  const [aar, maned, dag] = dato.split('-').map(Number);
+  const d = new Date(aar, maned - 1, dag);
+  const idag = new Date();
+  idag.setHours(0, 0, 0, 0);
+  const dagerFram = Math.round((d.getTime() - idag.getTime()) / (24 * 60 * 60 * 1000));
+
+  if (dagerFram === 0) return 'I dag';
+  if (dagerFram === 1) return 'I morgen';
+  const navn = ukedager[d.getDay()];
+  return `${navn[0].toUpperCase()}${navn.slice(1)} ${d.getDate()}. ${maneder[d.getMonth()]}`;
+}
+
 // «12. des. 2026»
 export function formatDato(tid: Tidspunkt): string {
   const d = new Date(tid);

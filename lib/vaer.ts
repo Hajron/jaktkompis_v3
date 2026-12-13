@@ -1,4 +1,5 @@
-import type { Soltider, VaerOyeblikk, VaerPunkt, Vaerdata, Vaerverdier } from '../typer';
+import type { Dagsvarsel, Soltider, VaerOyeblikk, VaerPunkt, Vaerdata, Vaerverdier } from '../typer';
+import { lokalDato } from './format';
 
 // DEL 3: Eksternt REST-API – værdata fra MET Norway (api.met.no).
 //
@@ -29,6 +30,14 @@ type MetPunkt = {
     next_1_hours?: {
       summary?: { symbol_code?: string };
       details?: { precipitation_amount?: number };
+    };
+    next_6_hours?: {
+      summary?: { symbol_code?: string };
+      details?: {
+        precipitation_amount?: number;
+        air_temperature_max?: number; // bare i complete
+        air_temperature_min?: number; // bare i complete
+      };
     };
   };
 };
@@ -121,9 +130,82 @@ function tilVaerpunkt(punkt: MetPunkt): VaerPunkt {
   };
 }
 
-// Locationforecast 2.0 (compact): været nå og de neste timene.
+// Time for time de neste ca. 48 timene. Bare punkter med next_1_hours har
+// timesoppløsning (de første ca. 60 timene).
+function lagTimer(serie: MetPunkt[]): VaerPunkt[] {
+  return serie
+    .slice(1)
+    .filter((p) => p.data.next_1_hours)
+    .slice(0, 48)
+    .map(tilVaerpunkt);
+}
+
+// Ett sammendrag per dag, opptil 9 dager.
+// Nedbør: de første ca. 60 timene er det én time mellom punktene, og da brukes
+// next_1_hours. Lenger fram er det 6 timer mellom punktene, og da brukes next_6_hours.
+// Slik telles ingen periode to ganger.
+function lagDager(serie: MetPunkt[]): Dagsvarsel[] {
+  const perDag = new Map<string, MetPunkt[]>();
+  for (const punkt of serie) {
+    const dato = lokalDato(punkt.time);
+    perDag.set(dato, [...(perDag.get(dato) ?? []), punkt]);
+  }
+
+  const dager: Dagsvarsel[] = [];
+  for (const [dato, punkter] of perDag) {
+    // Siste dag har ofte bare ett punkt (midnatt) og gir et misvisende sammendrag.
+    if (punkter.length < 2 && dager.length > 0) continue;
+
+    const temperaturer: number[] = [];
+    let nedbor = 0;
+    let vindMaks = -1;
+    let vindFra = 0;
+
+    for (const p of punkter) {
+      const naa = p.data.instant.details;
+      const seksTimer = p.data.next_6_hours?.details;
+      temperaturer.push(naa.air_temperature);
+      // Min/maks for 6 timer brukes bare der det er 6 timer mellom punktene.
+      // Ved timespunkter kan 6-timersvinduet gå inn i neste døgn.
+      if (!p.data.next_1_hours) {
+        if (seksTimer?.air_temperature_max != null) temperaturer.push(seksTimer.air_temperature_max);
+        if (seksTimer?.air_temperature_min != null) temperaturer.push(seksTimer.air_temperature_min);
+      }
+
+      nedbor += p.data.next_1_hours?.details?.precipitation_amount ?? seksTimer?.precipitation_amount ?? 0;
+
+      if (naa.wind_speed > vindMaks) {
+        vindMaks = naa.wind_speed;
+        vindFra = naa.wind_from_direction;
+      }
+    }
+
+    // Symbolet for dagen hentes fra punktet nærmest kl. 13.
+    const midtPaDagen = punkter.reduce((best, p) =>
+      Math.abs(new Date(p.time).getHours() - 13) < Math.abs(new Date(best.time).getHours() - 13) ? p : best
+    );
+
+    dager.push({
+      dato,
+      tempMin: Math.min(...temperaturer),
+      tempMaks: Math.max(...temperaturer),
+      nedbor: Math.round(nedbor * 10) / 10,
+      vindMaks,
+      vindFra,
+      symbol:
+        midtPaDagen.data.next_6_hours?.summary?.symbol_code ??
+        midtPaDagen.data.next_1_hours?.summary?.symbol_code ??
+        null,
+    });
+  }
+
+  return dager.slice(0, 9);
+}
+
+// Locationforecast 2.0 (complete): været nå, time for time og per dag.
+// complete brukes i stedet for compact fordi bare complete har min/maks-temperatur.
 export async function hentVaer(lat: number, lng: number): Promise<Vaerdata> {
-  const url = `${MET_URL}/locationforecast/2.0/compact?lat=${avrund(lat)}&lon=${avrund(lng)}`;
+  const url = `${MET_URL}/locationforecast/2.0/complete?lat=${avrund(lat)}&lon=${avrund(lng)}`;
   const { data, hentet, utloper, fraBuffer } = await hentJson<MetVarsel>(url);
   const serie = data?.properties?.timeseries;
 
@@ -133,7 +215,8 @@ export async function hentVaer(lat: number, lng: number): Promise<Vaerdata> {
 
   return {
     naa: tilVaerpunkt(serie[0]),
-    kommende: serie.slice(1, 7).map(tilVaerpunkt),
+    timer: lagTimer(serie),
+    dager: lagDager(serie),
     hentet,
     utloper,
     fraBuffer,

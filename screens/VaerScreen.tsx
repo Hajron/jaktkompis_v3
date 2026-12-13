@@ -7,13 +7,24 @@ import { hentVaer, hentSol } from '../lib/vaer';
 import { hentMinPosisjon } from '../lib/posisjon';
 import { feilmelding } from '../lib/feilmeldinger';
 import type { GpsPosisjon, Soltider, Vaerdata } from '../typer';
-import { formatKlokkeslett, formatPosisjon } from '../lib/format';
+import { formatDagNavn, formatKlokkeslett, formatPosisjon, lokalDato } from '../lib/format';
 import VaerKort from '../components/VaerKort';
+import Segmentvelger from '../components/Segmentvelger';
+import TimeRad from '../components/TimeRad';
+import DagRad from '../components/DagRad';
 import VaerIkon from '../components/VaerIkon';
 import InfoRad from '../components/InfoRad';
 import Laster from '../components/Laster';
 import FeilBoks from '../components/FeilBoks';
 import { farger, rom, tekst, radius } from '../theme/theme';
+
+type Visning = 'naa' | 'timer' | 'dager';
+
+const visninger: { verdi: Visning; tekst: string }[] = [
+  { verdi: 'naa', tekst: 'Nå' },
+  { verdi: 'timer', tekst: 'Timer' },
+  { verdi: 'dager', tekst: 'Dager' },
+];
 
 // DEL 3: Været der du står, hentet fra MET Norway.
 // DEL 6: lasting, feil med «Prøv igjen» og avslått posisjonstillatelse håndteres.
@@ -25,6 +36,7 @@ export default function VaerScreen() {
   const [laster, setLaster] = useState(true);
   const [oppdaterer, setOppdaterer] = useState(false);
   const [feil, setFeil] = useState('');
+  const [visning, setVisning] = useState<Visning>('naa');
 
   const hentVaerdata = useCallback(async () => {
     setFeil('');
@@ -69,7 +81,7 @@ export default function VaerScreen() {
         <RefreshControl refreshing={oppdaterer} onRefresh={dragForAOppdatere} tintColor={farger.aksent} />
       }
     >
-      <Text style={styles.tittel}>Været nå</Text>
+      <Text style={styles.tittel}>Været</Text>
       <Text style={styles.undertittel}>
         {posisjon ? `Der du står · ${formatPosisjon(posisjon.lat, posisjon.lng)}` : 'Der du står'}
       </Text>
@@ -86,6 +98,15 @@ export default function VaerScreen() {
       <FeilBoks melding={feil} onProvIgjen={hentVaerdata} style={styles.seksjon} />
 
       {vaer ? (
+        <Segmentvelger
+          valg={visninger}
+          valgt={visning}
+          onEndre={setVisning}
+          style={styles.seksjon}
+        />
+      ) : null}
+
+      {vaer && visning === 'naa' ? (
         <>
           <VaerKort vaer={vaer.naa} style={styles.seksjon} />
 
@@ -104,7 +125,7 @@ export default function VaerScreen() {
 
           <Text style={[styles.etikett, styles.seksjon]}>Neste timer</Text>
           <View style={styles.timer}>
-            {vaer.kommende.map((t) => (
+            {vaer.timer.slice(0, 6).map((t) => (
               <View key={t.tidspunkt} style={styles.time}>
                 <Text style={styles.timeKlokke}>{formatKlokkeslett(t.tidspunkt).slice(0, 2)}</Text>
                 <VaerIkon symbol={t.symbol} size={rom.l} color={farger.aksent} />
@@ -113,6 +134,34 @@ export default function VaerScreen() {
             ))}
           </View>
         </>
+      ) : null}
+
+      {/* Time for time. En overskrift settes inn hver gang datoen skifter. */}
+      {vaer && visning === 'timer' ? (
+        <View style={[styles.kort, styles.seksjon]}>
+          {vaer.timer.map((t, i) => {
+            const dato = lokalDato(t.tidspunkt);
+            const nyDag = i === 0 || dato !== lokalDato(vaer.timer[i - 1].tidspunkt);
+            return (
+              <View key={t.tidspunkt}>
+                {nyDag ? <Text style={styles.dagOverskrift}>{formatDagNavn(dato)}</Text> : null}
+                <TimeRad punkt={t} />
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
+
+      {vaer && visning === 'dager' ? (
+        <View style={[styles.kort, styles.seksjon]}>
+          <View style={styles.dagHode}>
+            <Text style={[styles.hodeTekst, styles.hodeDag]}>Dag</Text>
+            <Text style={styles.hodeTekst}>Min / maks · nedbør · vind m/s</Text>
+          </View>
+          {vaer.dager.map((d) => (
+            <DagRad key={d.dato} dag={d} />
+          ))}
+        </View>
       ) : null}
 
       {/* Kreditering kreves av lisensen (CC BY 4.0) */}
@@ -183,6 +232,25 @@ const styles = StyleSheet.create({
     color: farger.tekst,
     fontWeight: '600',
     marginTop: rom.xs,
+  },
+  dagOverskrift: {
+    ...tekst.etikett,
+    color: farger.tekstSvak,
+    marginTop: rom.m,
+    marginBottom: rom.xs,
+  },
+  dagHode: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingTop: rom.m,
+    paddingBottom: rom.xs,
+  },
+  hodeTekst: {
+    ...tekst.smatekst,
+    color: farger.tekstSvak,
+  },
+  hodeDag: {
+    flex: 1,
   },
   kilde: {
     ...tekst.smatekst,
