@@ -9,10 +9,12 @@ import { hentMinPosisjon } from '../lib/posisjon';
 import { hentFarevarsler } from '../lib/farevarsler';
 import { formatDatoTid } from '../lib/format';
 import { feilmelding } from '../lib/feilmeldinger';
+import { hente } from '../lib/lager';
 import type { Farevarsel, GpsPosisjon, LoggInnlegg, Posisjon } from '../typer';
 import type { FaneSkjermProps } from '../navigation/typer';
 import FeilBoks from '../components/FeilBoks';
 import FarevarselBanner from '../components/FarevarselBanner';
+import NettBanner from '../components/NettBanner';
 import { farger, rom, tekst, radius, hoyde } from '../theme/theme';
 
 const KART_URL = process.env.EXPO_PUBLIC_KART_URL;
@@ -64,7 +66,13 @@ export default function KartScreen({ navigation }: FaneSkjermProps<'Kart'>) {
     if (logg.status === 'fulfilled') {
       setInnlegg(logg.value.filter(harPosisjon));
     } else {
-      meldinger.push(feilmelding(logg.reason));
+      // Uten dekning: bruk loggen som Logg-fanen lagret sist.
+      const lagret = await hente<LoggInnlegg[]>('logg');
+      if (lagret) {
+        setInnlegg(lagret.data.filter(harPosisjon));
+      } else {
+        meldinger.push(feilmelding(logg.reason));
+      }
     }
 
     setFeil(meldinger.join('\n'));
@@ -128,6 +136,7 @@ export default function KartScreen({ navigation }: FaneSkjermProps<'Kart'>) {
       </MapView>
 
       <View style={[styles.topp, { paddingTop: insets.top + rom.s }]} pointerEvents="box-none">
+        <NettBanner style={styles.banner} />
         <FeilBoks melding={feil} onProvIgjen={hentData} />
         {minPosisjon ? (
           <FarevarselBanner

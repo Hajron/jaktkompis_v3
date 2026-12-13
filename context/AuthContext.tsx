@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
+import { tomLager } from '../lib/lager';
 
 // DEL 1: Én felles kilde for innloggingstilstanden.
 // Provideren legges rundt hele appen i App.js. Alle komponenter under den
@@ -43,6 +44,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function loggUt(): Promise<void> {
     const { error } = await supabase.auth.signOut();
     if (error) throw new Error('Kunne ikke logge ut. Prøv igjen.');
+    await tomLager(); // lagret vær og logg skal ikke vises for neste bruker
   }
 
   const verdi: AuthVerdi = {

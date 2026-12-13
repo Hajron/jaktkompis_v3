@@ -3,14 +3,16 @@ import {
   View, Text, ScrollView, StyleSheet, RefreshControl, Pressable, Linking,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useNetInfo } from '@react-native-community/netinfo';
 import { hentVaer, hentSol } from '../lib/vaer';
 import { hentFarevarsler } from '../lib/farevarsler';
 import { hentNedbor } from '../lib/nowcast';
+import { hente, lagre, type Lagret } from '../lib/lager';
 import { hentMinPosisjon } from '../lib/posisjon';
 import { feilmelding } from '../lib/feilmeldinger';
 import type { Farevarsel, GpsPosisjon, Nedborvarsel, Soltider, Vaerdata } from '../typer';
 import type { VaerSkjermProps } from '../navigation/typer';
-import { formatDagNavn, formatKlokkeslett, formatPosisjon, lokalDato } from '../lib/format';
+import { formatDagNavn, formatDatoTid, formatKlokkeslett, formatPosisjon, lokalDato } from '../lib/format';
 import VaerKort from '../components/VaerKort';
 import Segmentvelger from '../components/Segmentvelger';
 import TimeRad from '../components/TimeRad';
@@ -21,9 +23,38 @@ import Laster from '../components/Laster';
 import FeilBoks from '../components/FeilBoks';
 import FarevarselBanner from '../components/FarevarselBanner';
 import NedborKort from '../components/NedborKort';
+import NettBanner from '../components/NettBanner';
 import { farger, rom, tekst, radius } from '../theme/theme';
 
 type Visning = 'naa' | 'timer' | 'dager';
+
+// Det som lagres på telefonen etter hver vellykkede henting. Live nedbør
+// lagres ikke – den er utdatert etter noen minutter.
+type LagretVaer = {
+  posisjon: GpsPosisjon;
+  vaer: Vaerdata;
+  sol: Soltider | null;
+  farevarsler: Farevarsel[] | null;
+};
+
+const VAER_NOKKEL = 'vaer';
+
+// Lagrede data kan være flere timer gamle. Timer og dager som er passert,
+// og farevarsler som er utløpt, tas bort før de vises.
+function fjernPasserte(lagret: LagretVaer): LagretVaer {
+  const enTimeSiden = Date.now() - 60 * 60 * 1000;
+  const iDag = lokalDato(new Date().toISOString());
+  return {
+    ...lagret,
+    vaer: {
+      ...lagret.vaer,
+      timer: lagret.vaer.timer.filter((t) => Date.parse(t.tidspunkt) >= enTimeSiden),
+      dager: lagret.vaer.dager.filter((d) => d.dato >= iDag),
+    },
+    farevarsler:
+      lagret.farevarsler?.filter((v) => !v.til || Date.parse(v.til) > Date.now()) ?? null,
+  };
+}
 
 const visninger: { verdi: Visning; tekst: string }[] = [
   { verdi: 'naa', tekst: 'Nå' },
@@ -41,6 +72,9 @@ export default function VaerScreen({ navigation }: VaerSkjermProps<'VaerHoved'>)
   // null = kunne ikke hentes, tom liste = ingen varsler.
   const [farevarsler, setFarevarsler] = useState<Farevarsel[] | null>(null);
   const [nedbor, setNedbor] = useState<Nedborvarsel | null>(null);
+  // Når dataene kommer fra lagringen på telefonen: tidspunktet de ble lagret.
+  const [fraLager, setFraLager] = useState<number | null>(null);
+  const nett = useNetInfo();
   const [laster, setLaster] = useState(true);
   const [oppdaterer, setOppdaterer] = useState(false);
   const [feil, setFeil] = useState('');
@@ -65,12 +99,42 @@ export default function VaerScreen({ navigation }: VaerSkjermProps<'VaerHoved'>)
       setSol(nySol);
       setFarevarsler(nyeVarsler);
       setNedbor(nyNedbor);
+      setFraLager(null);
+      lagre<LagretVaer>(VAER_NOKKEL, {
+        posisjon: pos,
+        vaer: nyttVaer,
+        sol: nySol,
+        farevarsler: nyeVarsler,
+      });
     } catch (e) {
-      setFeil(feilmelding(e));
+      // Uten dekning: vis siste lagrede vær i stedet for bare en feilmelding.
+      const lagret = await hente<LagretVaer>(VAER_NOKKEL);
+      if (lagret) {
+        visLagret(lagret);
+      } else {
+        setFeil(feilmelding(e));
+      }
     } finally {
       setLaster(false);
     }
   }, []);
+
+  function visLagret({ data, lagret }: Lagret<LagretVaer>) {
+    const rensket = fjernPasserte(data);
+    setPosisjon(rensket.posisjon);
+    setVaer(rensket.vaer);
+    setSol(rensket.sol);
+    setFarevarsler(rensket.farevarsler);
+    setNedbor(null);
+    setFraLager(lagret);
+  }
+
+  // Når nettet kommer tilbake og skjermen viser lagrede data, hentes nye.
+  useEffect(() => {
+    if (nett.isConnected && fraLager !== null) {
+      hentVaerdata();
+    }
+  }, [nett.isConnected, hentVaerdata]);
 
   // Hentes når skjermen åpnes, og ellers bare når brukeren ber om det.
   // MET ber mobilapper om ikke å hente oftere enn nødvendig.
@@ -103,7 +167,16 @@ export default function VaerScreen({ navigation }: VaerSkjermProps<'VaerHoved'>)
 
       {/* Viser hvor ferske dataene er. Uten dette ser brukeren ikke forskjell på
           nye data og data fra hurtigbufferen – f.eks. i flymodus. */}
-      {vaer ? (
+      <NettBanner style={styles.seksjon} />
+
+      {vaer && fraLager !== null ? (
+        <Text style={[styles.ferskhet, styles.lagret]}>
+          Fikk ikke kontakt med MET. Viser været slik det var {formatDatoTid(fraLager)}.
+          Dra ned for å prøve igjen.
+        </Text>
+      ) : null}
+
+      {vaer && fraLager === null ? (
         <Text style={styles.ferskhet}>
           Hentet fra MET kl. {formatKlokkeslett(vaer.hentet)}
           {vaer.fraBuffer ? ` · nye data tidligst kl. ${formatKlokkeslett(vaer.utloper)}` : ''}
@@ -228,6 +301,9 @@ const styles = StyleSheet.create({
   },
   seksjon: {
     marginTop: rom.m,
+  },
+  lagret: {
+    color: farger.varsel,
   },
   kort: {
     backgroundColor: farger.flate,

@@ -5,12 +5,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { hentLogg } from '../lib/logg';
 import { feilmelding } from '../lib/feilmeldinger';
+import { hente, lagre } from '../lib/lager';
+import { formatDatoTid } from '../lib/format';
 import type { LoggInnlegg } from '../typer';
 import type { LoggSkjermProps } from '../navigation/typer';
 import LoggKort from '../components/LoggKort';
 import Laster from '../components/Laster';
 import FeilBoks from '../components/FeilBoks';
 import TomTilstand from '../components/TomTilstand';
+import NettBanner from '../components/NettBanner';
 import { farger, rom, tekst, radius, hoyde } from '../theme/theme';
 
 // DEL 2: Read – liste over brukerens logginnlegg.
@@ -20,14 +23,25 @@ export default function LoggScreen({ navigation }: LoggSkjermProps<'Logg'>) {
   const [laster, setLaster] = useState(true);
   const [oppdaterer, setOppdaterer] = useState(false);
   const [feil, setFeil] = useState('');
+  const [fraLager, setFraLager] = useState<number | null>(null);
 
   const hentInnlegg = useCallback(async () => {
     setFeil('');
     try {
-      setInnlegg(await hentLogg());
+      const liste = await hentLogg();
+      setInnlegg(liste);
+      setFraLager(null);
+      lagre('logg', liste);
     } catch (e) {
-      // DEL 6: feilen vises i FeilBoks, appen krasjer ikke
-      setFeil(feilmelding(e));
+      // Uten dekning: vis loggen slik den var sist, så den kan leses i skogen.
+      const lagret = await hente<LoggInnlegg[]>('logg');
+      if (lagret) {
+        setInnlegg(lagret.data);
+        setFraLager(lagret.lagret);
+      } else {
+        // DEL 6: feilen vises i FeilBoks, appen krasjer ikke
+        setFeil(feilmelding(e));
+      }
     } finally {
       setLaster(false);
     }
@@ -70,6 +84,12 @@ export default function LoggScreen({ navigation }: LoggSkjermProps<'Logg'>) {
         </Pressable>
       </View>
 
+      <NettBanner style={styles.feilBoks} />
+      {fraLager !== null ? (
+        <Text style={styles.lagret}>
+          Viser loggen slik den var {formatDatoTid(fraLager)}. Endringer krever nett.
+        </Text>
+      ) : null}
       <FeilBoks melding={feil} onProvIgjen={hentInnlegg} style={styles.feilBoks} />
 
       <FlatList
@@ -139,6 +159,12 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
   feilBoks: {
+    marginHorizontal: rom.m,
+    marginBottom: rom.s,
+  },
+  lagret: {
+    ...tekst.smatekst,
+    color: farger.varsel,
     marginHorizontal: rom.m,
     marginBottom: rom.s,
   },
