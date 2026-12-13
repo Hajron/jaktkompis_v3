@@ -5,9 +5,10 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { hentVaer, hentSol } from '../lib/vaer';
 import { hentFarevarsler } from '../lib/farevarsler';
+import { hentNedbor } from '../lib/nowcast';
 import { hentMinPosisjon } from '../lib/posisjon';
 import { feilmelding } from '../lib/feilmeldinger';
-import type { Farevarsel, GpsPosisjon, Soltider, Vaerdata } from '../typer';
+import type { Farevarsel, GpsPosisjon, Nedborvarsel, Soltider, Vaerdata } from '../typer';
 import type { VaerSkjermProps } from '../navigation/typer';
 import { formatDagNavn, formatKlokkeslett, formatPosisjon, lokalDato } from '../lib/format';
 import VaerKort from '../components/VaerKort';
@@ -19,6 +20,7 @@ import InfoRad from '../components/InfoRad';
 import Laster from '../components/Laster';
 import FeilBoks from '../components/FeilBoks';
 import FarevarselBanner from '../components/FarevarselBanner';
+import NedborKort from '../components/NedborKort';
 import { farger, rom, tekst, radius } from '../theme/theme';
 
 type Visning = 'naa' | 'timer' | 'dager';
@@ -38,6 +40,7 @@ export default function VaerScreen({ navigation }: VaerSkjermProps<'VaerHoved'>)
   const [sol, setSol] = useState<Soltider | null>(null);
   // null = kunne ikke hentes, tom liste = ingen varsler.
   const [farevarsler, setFarevarsler] = useState<Farevarsel[] | null>(null);
+  const [nedbor, setNedbor] = useState<Nedborvarsel | null>(null);
   const [laster, setLaster] = useState(true);
   const [oppdaterer, setOppdaterer] = useState(false);
   const [feil, setFeil] = useState('');
@@ -47,19 +50,21 @@ export default function VaerScreen({ navigation }: VaerSkjermProps<'VaerHoved'>)
     setFeil('');
     try {
       const pos = await hentMinPosisjon();
-      // Vær, soltider og farevarsler hentes samtidig. Feiler soltidene eller
-      // farevarslene, vises været likevel.
-      const [nyttVaer, nySol, nyeVarsler] = await Promise.all([
+      // Alt hentes samtidig. Feiler soltider, farevarsler eller live nedbør,
+      // vises været likevel.
+      const [nyttVaer, nySol, nyeVarsler, nyNedbor] = await Promise.all([
         hentVaer(pos.lat, pos.lng),
         hentSol(pos.lat, pos.lng).catch(() => null),
         hentFarevarsler(pos)
           .then((svar) => svar.varsler)
           .catch(() => null),
+        hentNedbor(pos).catch(() => null),
       ]);
       setPosisjon(pos);
       setVaer(nyttVaer);
       setSol(nySol);
       setFarevarsler(nyeVarsler);
+      setNedbor(nyNedbor);
     } catch (e) {
       setFeil(feilmelding(e));
     } finally {
@@ -133,6 +138,8 @@ export default function VaerScreen({ navigation }: VaerSkjermProps<'VaerHoved'>)
       {vaer && visning === 'naa' ? (
         <>
           <VaerKort vaer={vaer.naa} style={styles.seksjon} />
+
+          {nedbor ? <NedborKort nedbor={nedbor} style={styles.seksjon} /> : null}
 
           {sol ? (
             <View style={[styles.kort, styles.seksjon]}>

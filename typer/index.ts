@@ -112,3 +112,22 @@ export type Farevarsler = {
   hentet: number;
   fraBuffer: boolean;
 };
+
+// --- Live nedbør (MET Nowcast) ---
+
+// ok = radar virker, midlertidig = radar er nede nå, ingen = utenfor radardekning.
+export type Radardekning = 'ok' | 'midlertidig' | 'ingen';
+
+export type Nedborpunkt = {
+  tidspunkt: string;
+  mmPerTime: number;
+};
+
+export type Nedborvarsel = {
+  dekning: Radardekning;
+  punkter: Nedborpunkt[]; // hvert 5. minutt, knapt to timer fram
+  oppsummering: string; // f.eks. «Nedbør om ca. 20 min»
+  maks: number; // høyeste intensitet i perioden, mm/t
+  hentet: number;
+  fraBuffer: boolean;
+};
