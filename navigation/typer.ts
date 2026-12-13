@@ -1,6 +1,7 @@
 import type { CompositeScreenProps, NavigatorScreenParams } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
+import type { Posisjon } from '../typer';
 
 // Hver skjerm og hvilke parametere den tar. undefined = ingen parametere.
 // Kompilatoren sjekker at navigation.navigate(...) alltid får riktige parametere.
@@ -11,7 +12,7 @@ export type LoggStackParams = {
 };
 
 export type VaerStackParams = {
-  VaerHoved: undefined;
+  VaerHoved: { punkt?: Posisjon } | undefined; // uten punkt = der du står
   Farevarsler: { lat: number; lng: number };
 };
 

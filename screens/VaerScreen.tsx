@@ -10,7 +10,7 @@ import { hentNedbor } from '../lib/nowcast';
 import { hente, lagre, type Lagret } from '../lib/lager';
 import { hentMinPosisjon } from '../lib/posisjon';
 import { feilmelding } from '../lib/feilmeldinger';
-import type { Farevarsel, GpsPosisjon, Nedborvarsel, Soltider, Vaerdata } from '../typer';
+import type { Farevarsel, Nedborvarsel, Posisjon, Soltider, Vaerdata } from '../typer';
 import type { VaerSkjermProps } from '../navigation/typer';
 import { formatDagNavn, formatDatoTid, formatKlokkeslett, formatPosisjon, lokalDato } from '../lib/format';
 import VaerKort from '../components/VaerKort';
@@ -31,7 +31,7 @@ type Visning = 'naa' | 'timer' | 'dager';
 // Det som lagres på telefonen etter hver vellykkede henting. Live nedbør
 // lagres ikke – den er utdatert etter noen minutter.
 type LagretVaer = {
-  posisjon: GpsPosisjon;
+  posisjon: Posisjon;
   vaer: Vaerdata;
   sol: Soltider | null;
   farevarsler: Farevarsel[] | null;
@@ -62,11 +62,16 @@ const visninger: { verdi: Visning; tekst: string }[] = [
   { verdi: 'dager', tekst: 'Dager' },
 ];
 
-// DEL 3: Været der du står, hentet fra MET Norway.
+// DEL 3: Været der du står, eller for et punkt valgt på kartet, hentet fra MET Norway.
 // DEL 6: lasting, feil med «Prøv igjen» og avslått posisjonstillatelse håndteres.
-export default function VaerScreen({ navigation }: VaerSkjermProps<'VaerHoved'>) {
+export default function VaerScreen({ navigation, route }: VaerSkjermProps<'VaerHoved'>) {
   const insets = useSafeAreaInsets();
-  const [posisjon, setPosisjon] = useState<GpsPosisjon | null>(null);
+  // Punktet kommer fra kartet. Tallene brukes som avhengigheter, ikke objektet,
+  // så været hentes på nytt bare når punktet faktisk endres.
+  const punktLat = route.params?.punkt?.lat;
+  const punktLng = route.params?.punkt?.lng;
+  const erValgtPunkt = punktLat != null && punktLng != null;
+  const [posisjon, setPosisjon] = useState<Posisjon | null>(null);
   const [vaer, setVaer] = useState<Vaerdata | null>(null);
   const [sol, setSol] = useState<Soltider | null>(null);
   // null = kunne ikke hentes, tom liste = ingen varsler.
@@ -82,8 +87,10 @@ export default function VaerScreen({ navigation }: VaerSkjermProps<'VaerHoved'>)
 
   const hentVaerdata = useCallback(async () => {
     setFeil('');
+    const valgt: Posisjon | null =
+      punktLat != null && punktLng != null ? { lat: punktLat, lng: punktLng } : null;
     try {
-      const pos = await hentMinPosisjon();
+      const pos: Posisjon = valgt ?? (await hentMinPosisjon());
       // Alt hentes samtidig. Feiler soltider, farevarsler eller live nedbør,
       // vises været likevel.
       const [nyttVaer, nySol, nyeVarsler, nyNedbor] = await Promise.all([
@@ -100,15 +107,18 @@ export default function VaerScreen({ navigation }: VaerSkjermProps<'VaerHoved'>)
       setFarevarsler(nyeVarsler);
       setNedbor(nyNedbor);
       setFraLager(null);
-      lagre<LagretVaer>(VAER_NOKKEL, {
-        posisjon: pos,
-        vaer: nyttVaer,
-        sol: nySol,
-        farevarsler: nyeVarsler,
-      });
+      // Bare været der du står lagres til bruk uten dekning.
+      if (!valgt) {
+        lagre<LagretVaer>(VAER_NOKKEL, {
+          posisjon: pos,
+          vaer: nyttVaer,
+          sol: nySol,
+          farevarsler: nyeVarsler,
+        });
+      }
     } catch (e) {
-      // Uten dekning: vis siste lagrede vær i stedet for bare en feilmelding.
-      const lagret = await hente<LagretVaer>(VAER_NOKKEL);
+      // Uten dekning: vis siste lagrede vær der du står i stedet for bare en feilmelding.
+      const lagret = valgt ? null : await hente<LagretVaer>(VAER_NOKKEL);
       if (lagret) {
         visLagret(lagret);
       } else {
@@ -117,7 +127,7 @@ export default function VaerScreen({ navigation }: VaerSkjermProps<'VaerHoved'>)
     } finally {
       setLaster(false);
     }
-  }, []);
+  }, [punktLat, punktLng]);
 
   function visLagret({ data, lagret }: Lagret<LagretVaer>) {
     const rensket = fjernPasserte(data);
@@ -136,11 +146,16 @@ export default function VaerScreen({ navigation }: VaerSkjermProps<'VaerHoved'>)
     }
   }, [nett.isConnected, hentVaerdata]);
 
-  // Hentes når skjermen åpnes, og ellers bare når brukeren ber om det.
-  // MET ber mobilapper om ikke å hente oftere enn nødvendig.
+  // Hentes når skjermen åpnes eller et nytt punkt velges, og ellers bare når
+  // brukeren ber om det. MET ber mobilapper om ikke å hente oftere enn nødvendig.
   useEffect(() => {
+    setLaster(true);
     hentVaerdata();
   }, [hentVaerdata]);
+
+  function visDerDuStar() {
+    navigation.setParams({ punkt: undefined });
+  }
 
   async function dragForAOppdatere() {
     setOppdaterer(true);
@@ -162,11 +177,15 @@ export default function VaerScreen({ navigation }: VaerSkjermProps<'VaerHoved'>)
     >
       <Text style={styles.tittel}>Været</Text>
       <Text style={styles.undertittel}>
-        {posisjon ? `Der du står · ${formatPosisjon(posisjon.lat, posisjon.lng)}` : 'Der du står'}
+        {erValgtPunkt ? 'Valgt punkt på kartet' : 'Der du står'}
+        {posisjon ? ` · ${formatPosisjon(posisjon.lat, posisjon.lng)}` : ''}
       </Text>
+      {erValgtPunkt ? (
+        <Pressable onPress={visDerDuStar} hitSlop={rom.s}>
+          <Text style={styles.lenke}>Vis været der du står</Text>
+        </Pressable>
+      ) : null}
 
-      {/* Viser hvor ferske dataene er. Uten dette ser brukeren ikke forskjell på
-          nye data og data fra hurtigbufferen – f.eks. i flymodus. */}
       <NettBanner style={styles.seksjon} />
 
       {vaer && fraLager !== null ? (
@@ -176,6 +195,8 @@ export default function VaerScreen({ navigation }: VaerSkjermProps<'VaerHoved'>)
         </Text>
       ) : null}
 
+      {/* Viser hvor ferske dataene er. Uten dette ser brukeren ikke forskjell på
+          nye data og data fra hurtigbufferen – f.eks. i flymodus. */}
       {vaer && fraLager === null ? (
         <Text style={styles.ferskhet}>
           Hentet fra MET kl. {formatKlokkeslett(vaer.hentet)}
@@ -193,7 +214,9 @@ export default function VaerScreen({ navigation }: VaerSkjermProps<'VaerHoved'>)
         />
       ) : null}
       {vaer && farevarsler && farevarsler.length === 0 ? (
-        <Text style={styles.ferskhet}>Ingen farevarsler fra MET der du står.</Text>
+        <Text style={styles.ferskhet}>
+          Ingen farevarsler fra MET {erValgtPunkt ? 'for punktet' : 'der du står'}.
+        </Text>
       ) : null}
       {vaer && !farevarsler ? (
         <Text style={styles.ferskhet}>Farevarsler kunne ikke hentes. Dra ned for å prøve igjen.</Text>
@@ -292,6 +315,13 @@ const styles = StyleSheet.create({
   undertittel: {
     ...tekst.brodtekst,
     color: farger.tekstSvak,
+    marginTop: rom.xs,
+  },
+  lenke: {
+    ...tekst.smatekst,
+    color: farger.aksent,
+    fontWeight: '600',
+    textDecorationLine: 'underline',
     marginTop: rom.xs,
   },
   ferskhet: {

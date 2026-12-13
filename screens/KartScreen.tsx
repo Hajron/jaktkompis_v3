@@ -15,6 +15,7 @@ import type { FaneSkjermProps } from '../navigation/typer';
 import FeilBoks from '../components/FeilBoks';
 import FarevarselBanner from '../components/FarevarselBanner';
 import NettBanner from '../components/NettBanner';
+import PunktVaerKort from '../components/PunktVaerKort';
 import { farger, rom, tekst, radius, hoyde } from '../theme/theme';
 
 const KART_URL = process.env.EXPO_PUBLIC_KART_URL;
@@ -40,6 +41,8 @@ export default function KartScreen({ navigation }: FaneSkjermProps<'Kart'>) {
   const [innlegg, setInnlegg] = useState<InnleggMedPosisjon[]>([]);
   const [minPosisjon, setMinPosisjon] = useState<GpsPosisjon | null>(null);
   const [farevarsler, setFarevarsler] = useState<Farevarsel[]>([]);
+  // Punktet brukeren har holdt fingeren på, for å se været der.
+  const [valgtPunkt, setValgtPunkt] = useState<Posisjon | null>(null);
   const [feil, setFeil] = useState('');
 
   const hentData = useCallback(async () => {
@@ -95,6 +98,11 @@ export default function KartScreen({ navigation }: FaneSkjermProps<'Kart'>) {
     });
   }
 
+  // Vær-fanen med fullt varsel for punktet.
+  function visVaerFor(punkt: Posisjon) {
+    navigation.navigate('Vaer', { screen: 'VaerHoved', params: { punkt } });
+  }
+
   function sentrerPa(posisjon: Posisjon) {
     kartRef.current?.animateToRegion({
       latitude: posisjon.lat,
@@ -120,6 +128,12 @@ export default function KartScreen({ navigation }: FaneSkjermProps<'Kart'>) {
         style={StyleSheet.absoluteFill}
         initialRegion={NORGE}
         showsUserLocation
+        onLongPress={(e) =>
+          setValgtPunkt({
+            lat: e.nativeEvent.coordinate.latitude,
+            lng: e.nativeEvent.coordinate.longitude,
+          })
+        }
       >
         {KART_URL ? <UrlTile urlTemplate={KART_URL} maximumZ={18} tileSize={256} /> : null}
 
@@ -133,6 +147,13 @@ export default function KartScreen({ navigation }: FaneSkjermProps<'Kart'>) {
             onCalloutPress={() => apneInnlegg(i.id)}
           />
         ))}
+
+        {valgtPunkt ? (
+          <Marker
+            coordinate={{ latitude: valgtPunkt.lat, longitude: valgtPunkt.lng }}
+            pinColor={farger.varsel}
+          />
+        ) : null}
       </MapView>
 
       <View style={[styles.topp, { paddingTop: insets.top + rom.s }]} pointerEvents="box-none">
@@ -154,7 +175,19 @@ export default function KartScreen({ navigation }: FaneSkjermProps<'Kart'>) {
         ) : null}
       </View>
 
-      {minPosisjon ? (
+      {valgtPunkt ? (
+        <PunktVaerKort
+          punkt={valgtPunkt}
+          onLukk={() => setValgtPunkt(null)}
+          onVisMer={() => visVaerFor(valgtPunkt)}
+          onFarevarsler={() => apneFarevarsler(valgtPunkt)}
+          style={styles.punktKort}
+        />
+      ) : (
+        <Text style={styles.hint}>Hold fingeren på kartet for å se været der</Text>
+      )}
+
+      {minPosisjon && !valgtPunkt ? (
         <Pressable
           style={({ pressed }) => [styles.posisjonKnapp, pressed && styles.trykket]}
           onPress={gaTilMinPosisjon}
@@ -171,6 +204,24 @@ export default function KartScreen({ navigation }: FaneSkjermProps<'Kart'>) {
 }
 
 const styles = StyleSheet.create({
+  punktKort: {
+    position: 'absolute',
+    left: rom.m,
+    right: rom.m,
+    bottom: rom.xl,
+  },
+  hint: {
+    ...tekst.smatekst,
+    position: 'absolute',
+    left: rom.m,
+    bottom: rom.xl,
+    color: farger.tekst,
+    backgroundColor: farger.flate,
+    paddingHorizontal: rom.s,
+    paddingVertical: rom.xs,
+    borderRadius: radius.s,
+    overflow: 'hidden',
+  },
   banner: {
     marginBottom: rom.s,
   },
