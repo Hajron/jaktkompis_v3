@@ -10,10 +10,15 @@ export type LoggStackParams = {
   LoggSkjema: { id?: string } | undefined; // med id = redigering
 };
 
+export type VaerStackParams = {
+  VaerHoved: undefined;
+  Farevarsler: { lat: number; lng: number };
+};
+
 export type FaneParams = {
   Kart: undefined;
   LoggFane: NavigatorScreenParams<LoggStackParams>;
-  Vaer: undefined;
+  Vaer: NavigatorScreenParams<VaerStackParams>;
   Profil: undefined;
 };
 
@@ -21,6 +26,12 @@ export type FaneParams = {
 // navigere til andre faner.
 export type LoggSkjermProps<S extends keyof LoggStackParams> = CompositeScreenProps<
   NativeStackScreenProps<LoggStackParams, S>,
+  BottomTabScreenProps<FaneParams>
+>;
+
+// Props til skjermer i Vær-stacken.
+export type VaerSkjermProps<S extends keyof VaerStackParams> = CompositeScreenProps<
+  NativeStackScreenProps<VaerStackParams, S>,
   BottomTabScreenProps<FaneParams>
 >;
 

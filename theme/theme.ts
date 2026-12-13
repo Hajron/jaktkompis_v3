@@ -45,6 +45,14 @@ export const tekst = {
   fane: { fontSize: 12, fontWeight: '600' },
 } as const;
 
+// Farger for farevarsler. Bakgrunn, kant og tekst per nivå, valgt så teksten
+// er lett å lese på bakgrunnen.
+export const farenivaa = {
+  gult: { bakgrunn: '#FFF6CC', kant: '#D4A800', tekst: '#4D3D00' },
+  oransje: { bakgrunn: '#FFE4CC', kant: '#E07A00', tekst: '#5C3000' },
+  rodt: { bakgrunn: '#FAD4D0', kant: '#C62828', tekst: '#5E0E0E' },
+} as const;
+
 export const radius = {
   s: 4,
   m: 8,

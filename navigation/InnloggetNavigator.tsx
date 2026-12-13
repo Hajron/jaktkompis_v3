@@ -7,12 +7,14 @@ import LoggScreen from '../screens/LoggScreen';
 import LoggDetaljScreen from '../screens/LoggDetaljScreen';
 import LoggSkjemaScreen from '../screens/LoggSkjemaScreen';
 import VaerScreen from '../screens/VaerScreen';
+import FarevarselScreen from '../screens/FarevarselScreen';
 import ProfilScreen from '../screens/ProfilScreen';
 import { farger, rom, tekst } from '../theme/theme';
-import type { FaneParams, LoggStackParams } from './typer';
+import type { FaneParams, LoggStackParams, VaerStackParams } from './typer';
 
 // Typene sier hvilke skjermer som finnes og hvilke parametere de tar.
 const Stack = createNativeStackNavigator<LoggStackParams>();
+const VaerStackNav = createNativeStackNavigator<VaerStackParams>();
 const Tab = createBottomTabNavigator<FaneParams>();
 
 // Stack = skjerm over skjerm, med tilbakeknapp.
@@ -39,6 +41,25 @@ function LoggStack() {
         })}
       />
     </Stack.Navigator>
+  );
+}
+
+// Vær: værskjermen, og farevarsler som egen skjerm med tilbakeknapp.
+function VaerStack() {
+  return (
+    <VaerStackNav.Navigator>
+      <VaerStackNav.Screen
+        name="VaerHoved"
+        component={VaerScreen}
+        // Tittelen vises ikke her, men brukes som tekst på tilbakeknappen.
+        options={{ title: 'Været', headerShown: false }}
+      />
+      <VaerStackNav.Screen
+        name="Farevarsler"
+        component={FarevarselScreen}
+        options={{ title: 'Farevarsler' }}
+      />
+    </VaerStackNav.Navigator>
   );
 }
 
@@ -81,7 +102,7 @@ export default function InnloggetNavigator() {
       />
       <Tab.Screen
         name="Vaer"
-        component={VaerScreen}
+        component={VaerStack}
         options={{ title: 'Vær', tabBarIcon: fanIkon('partly-sunny') }}
       />
       <Tab.Screen

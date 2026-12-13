@@ -88,3 +88,27 @@ export type LoggInnData = {
 
 // Gyldige ikonnavn i Ionicons. Skrivefeil i et ikonnavn blir da en kompileringsfeil.
 export type IkonNavn = ComponentProps<typeof Ionicons>['name'];
+
+// --- Farevarsler fra MET ---
+
+export type Farenivaa = 'gult' | 'oransje' | 'rodt';
+
+export type Farevarsel = {
+  id: string;
+  navn: string; // f.eks. «Kuling», «Snø»
+  nivaa: Farenivaa;
+  omrade: string;
+  alvor: string | null; // f.eks. «Utfordrende situasjon»
+  beskrivelse: string | null;
+  konsekvenser: string | null;
+  rad: string | null; // hva du bør gjøre
+  fra: string | null;
+  til: string | null;
+  lenke: string | null; // mer informasjon hos MET
+};
+
+export type Farevarsler = {
+  varsler: Farevarsel[]; // mest alvorlige først
+  hentet: number;
+  fraBuffer: boolean;
+};

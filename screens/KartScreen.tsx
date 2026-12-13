@@ -6,11 +6,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { hentLogg } from '../lib/logg';
 import { hentMinPosisjon } from '../lib/posisjon';
+import { hentFarevarsler } from '../lib/farevarsler';
 import { formatDatoTid } from '../lib/format';
 import { feilmelding } from '../lib/feilmeldinger';
-import type { GpsPosisjon, LoggInnlegg, Posisjon } from '../typer';
+import type { Farevarsel, GpsPosisjon, LoggInnlegg, Posisjon } from '../typer';
 import type { FaneSkjermProps } from '../navigation/typer';
 import FeilBoks from '../components/FeilBoks';
+import FarevarselBanner from '../components/FarevarselBanner';
 import { farger, rom, tekst, radius, hoyde } from '../theme/theme';
 
 const KART_URL = process.env.EXPO_PUBLIC_KART_URL;
@@ -35,6 +37,7 @@ export default function KartScreen({ navigation }: FaneSkjermProps<'Kart'>) {
   const harSentrert = useRef(false); // kartet sentreres på deg bare første gang
   const [innlegg, setInnlegg] = useState<InnleggMedPosisjon[]>([]);
   const [minPosisjon, setMinPosisjon] = useState<GpsPosisjon | null>(null);
+  const [farevarsler, setFarevarsler] = useState<Farevarsel[]>([]);
   const [feil, setFeil] = useState('');
 
   const hentData = useCallback(async () => {
@@ -46,6 +49,10 @@ export default function KartScreen({ navigation }: FaneSkjermProps<'Kart'>) {
 
     if (posisjon.status === 'fulfilled') {
       setMinPosisjon(posisjon.value);
+      // Farevarsler for der du står. Feiler det, vises kartet som vanlig uten banner.
+      hentFarevarsler(posisjon.value)
+        .then((svar) => setFarevarsler(svar.varsler))
+        .catch(() => setFarevarsler([]));
       if (!harSentrert.current) {
         sentrerPa(posisjon.value);
         harSentrert.current = true;
@@ -69,6 +76,16 @@ export default function KartScreen({ navigation }: FaneSkjermProps<'Kart'>) {
       hentData();
     }, [hentData])
   );
+
+  // Åpner farevarslene i Vær-fanen. initial: false legger værskjermen under,
+  // så tilbakeknappen fører dit.
+  function apneFarevarsler(posisjon: Posisjon) {
+    navigation.navigate('Vaer', {
+      screen: 'Farevarsler',
+      params: { lat: posisjon.lat, lng: posisjon.lng },
+      initial: false,
+    });
+  }
 
   function sentrerPa(posisjon: Posisjon) {
     kartRef.current?.animateToRegion({
@@ -112,6 +129,13 @@ export default function KartScreen({ navigation }: FaneSkjermProps<'Kart'>) {
 
       <View style={[styles.topp, { paddingTop: insets.top + rom.s }]} pointerEvents="box-none">
         <FeilBoks melding={feil} onProvIgjen={hentData} />
+        {minPosisjon ? (
+          <FarevarselBanner
+            varsler={farevarsler}
+            onTrykk={() => apneFarevarsler(minPosisjon)}
+            style={styles.banner}
+          />
+        ) : null}
         {!feil && innlegg.length === 0 ? (
           <View style={styles.info}>
             <Text style={styles.infoTekst}>
@@ -138,6 +162,9 @@ export default function KartScreen({ navigation }: FaneSkjermProps<'Kart'>) {
 }
 
 const styles = StyleSheet.create({
+  banner: {
+    marginBottom: rom.s,
+  },
   container: {
     flex: 1,
     backgroundColor: farger.bakgrunn,

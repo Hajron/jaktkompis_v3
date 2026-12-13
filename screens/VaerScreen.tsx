@@ -4,9 +4,11 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { hentVaer, hentSol } from '../lib/vaer';
+import { hentFarevarsler } from '../lib/farevarsler';
 import { hentMinPosisjon } from '../lib/posisjon';
 import { feilmelding } from '../lib/feilmeldinger';
-import type { GpsPosisjon, Soltider, Vaerdata } from '../typer';
+import type { Farevarsel, GpsPosisjon, Soltider, Vaerdata } from '../typer';
+import type { VaerSkjermProps } from '../navigation/typer';
 import { formatDagNavn, formatKlokkeslett, formatPosisjon, lokalDato } from '../lib/format';
 import VaerKort from '../components/VaerKort';
 import Segmentvelger from '../components/Segmentvelger';
@@ -16,6 +18,7 @@ import VaerIkon from '../components/VaerIkon';
 import InfoRad from '../components/InfoRad';
 import Laster from '../components/Laster';
 import FeilBoks from '../components/FeilBoks';
+import FarevarselBanner from '../components/FarevarselBanner';
 import { farger, rom, tekst, radius } from '../theme/theme';
 
 type Visning = 'naa' | 'timer' | 'dager';
@@ -28,11 +31,13 @@ const visninger: { verdi: Visning; tekst: string }[] = [
 
 // DEL 3: Været der du står, hentet fra MET Norway.
 // DEL 6: lasting, feil med «Prøv igjen» og avslått posisjonstillatelse håndteres.
-export default function VaerScreen() {
+export default function VaerScreen({ navigation }: VaerSkjermProps<'VaerHoved'>) {
   const insets = useSafeAreaInsets();
   const [posisjon, setPosisjon] = useState<GpsPosisjon | null>(null);
   const [vaer, setVaer] = useState<Vaerdata | null>(null);
   const [sol, setSol] = useState<Soltider | null>(null);
+  // null = kunne ikke hentes, tom liste = ingen varsler.
+  const [farevarsler, setFarevarsler] = useState<Farevarsel[] | null>(null);
   const [laster, setLaster] = useState(true);
   const [oppdaterer, setOppdaterer] = useState(false);
   const [feil, setFeil] = useState('');
@@ -42,14 +47,19 @@ export default function VaerScreen() {
     setFeil('');
     try {
       const pos = await hentMinPosisjon();
-      // Vær og soltider hentes samtidig. Feiler bare soltidene, vises været likevel.
-      const [nyttVaer, nySol] = await Promise.all([
+      // Vær, soltider og farevarsler hentes samtidig. Feiler soltidene eller
+      // farevarslene, vises været likevel.
+      const [nyttVaer, nySol, nyeVarsler] = await Promise.all([
         hentVaer(pos.lat, pos.lng),
         hentSol(pos.lat, pos.lng).catch(() => null),
+        hentFarevarsler(pos)
+          .then((svar) => svar.varsler)
+          .catch(() => null),
       ]);
       setPosisjon(pos);
       setVaer(nyttVaer);
       setSol(nySol);
+      setFarevarsler(nyeVarsler);
     } catch (e) {
       setFeil(feilmelding(e));
     } finally {
@@ -96,6 +106,20 @@ export default function VaerScreen() {
       ) : null}
 
       <FeilBoks melding={feil} onProvIgjen={hentVaerdata} style={styles.seksjon} />
+
+      {vaer && posisjon && farevarsler && farevarsler.length > 0 ? (
+        <FarevarselBanner
+          varsler={farevarsler}
+          onTrykk={() => navigation.navigate('Farevarsler', { lat: posisjon.lat, lng: posisjon.lng })}
+          style={styles.seksjon}
+        />
+      ) : null}
+      {vaer && farevarsler && farevarsler.length === 0 ? (
+        <Text style={styles.ferskhet}>Ingen farevarsler fra MET der du står.</Text>
+      ) : null}
+      {vaer && !farevarsler ? (
+        <Text style={styles.ferskhet}>Farevarsler kunne ikke hentes. Dra ned for å prøve igjen.</Text>
+      ) : null}
 
       {vaer ? (
         <Segmentvelger
