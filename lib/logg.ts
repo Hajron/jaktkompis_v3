@@ -21,6 +21,7 @@ type LoggRad = {
   lat: number | null;
   lng: number | null;
   vaer: VaerOyeblikk | null;
+  delt_med_lag: boolean;
   opprettet: string;
 };
 
@@ -43,6 +44,7 @@ function tilAppFormat(rad: LoggRad): LoggInnlegg {
     lat: rad.lat,
     lng: rad.lng,
     vaer: rad.vaer,
+    deltMedLag: rad.delt_med_lag ?? false,
   };
 }
 
@@ -60,10 +62,12 @@ function tilDbFormat(innlegg: LoggInnData): LoggRadInn {
     lat: innlegg.lat ?? null,
     lng: innlegg.lng ?? null,
     vaer: innlegg.vaer ?? null,
+    delt_med_lag: innlegg.deltMedLag ?? false,
   };
 }
 
-// Read: alle innlegg brukeren har lov til å se. RLS filtrerer, ikke appen.
+// Read: alle innlegg brukeren har lov til å se – egne, og det lagkameratene har
+// delt. RLS filtrerer, ikke appen.
 export async function hentLogg(): Promise<LoggInnlegg[]> {
   const { data, error } = await supabase
     .from('logg')

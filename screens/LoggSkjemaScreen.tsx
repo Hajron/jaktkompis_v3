@@ -7,6 +7,7 @@ import { hentMinPosisjon } from '../lib/posisjon';
 import { hentVaer, lagVaerOyeblikk } from '../lib/vaer';
 import { formatPosisjon } from '../lib/format';
 import { feilmelding } from '../lib/feilmeldinger';
+import { useJaktlag } from '../context/JaktlagContext';
 import type { LoggInnlegg, Posisjon, VaerOyeblikk } from '../typer';
 import type { LoggSkjermProps } from '../navigation/typer';
 import VaerKort from '../components/VaerKort';
@@ -31,6 +32,8 @@ export default function LoggSkjemaScreen({ route, navigation }: LoggSkjermProps<
   const [tittel, setTittel] = useState('');
   const [art, setArt] = useState('');
   const [felt, setFelt] = useState(false);
+  const [deltMedLag, setDeltMedLag] = useState(false);
+  const { lag } = useJaktlag();
   const [antall, setAntall] = useState(''); // tekst i feltet, gjøres om til tall ved lagring
   const [notat, setNotat] = useState('');
 
@@ -64,6 +67,7 @@ export default function LoggSkjemaScreen({ route, navigation }: LoggSkjermProps<
         setTittel(innlegg.tittel);
         setArt(innlegg.art ?? '');
         setFelt(innlegg.felt);
+        setDeltMedLag(innlegg.deltMedLag);
         setAntall(innlegg.antall != null ? String(innlegg.antall) : '');
         setNotat(innlegg.notat ?? '');
         setPosisjon(
@@ -159,6 +163,8 @@ export default function LoggSkjemaScreen({ route, navigation }: LoggSkjermProps<
       lat: posisjon?.lat ?? null,
       lng: posisjon?.lng ?? null,
       vaer,
+      // Uten lag kan ingenting deles. Da lagres innlegget som privat.
+      deltMedLag: lag ? deltMedLag : false,
     };
 
     try {
@@ -272,6 +278,25 @@ export default function LoggSkjemaScreen({ route, navigation }: LoggSkjermProps<
         )}
 
         <FeilBoks melding={tilleggsFeil} style={styles.serverFeil} />
+
+        {/* Vises bare for den som er med i et lag. Standard er privat. */}
+        {lag ? (
+          <View style={styles.bryterRad}>
+            <View style={styles.bryterTekst}>
+              <Text style={styles.bryterTittel}>Del med laget</Text>
+              <Text style={styles.bryterHjelp}>
+                {deltMedLag
+                  ? `Alle i «${lag.navn}» kan lese innlegget. Bare du kan endre det.`
+                  : 'Innlegget er privat. Bare du ser det.'}
+              </Text>
+            </View>
+            <Switch
+              value={deltMedLag}
+              onValueChange={setDeltMedLag}
+              trackColor={{ true: farger.aksent, false: farger.linje }}
+            />
+          </View>
+        ) : null}
 
         <FeilBoks melding={serverFeil} style={styles.serverFeil} />
 

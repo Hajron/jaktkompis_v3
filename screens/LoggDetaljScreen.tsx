@@ -7,6 +7,7 @@ import type { LoggInnlegg } from '../typer';
 import type { LoggSkjermProps } from '../navigation/typer';
 import { formatDatoTid, formatPosisjon } from '../lib/format';
 import { useAuth } from '../context/AuthContext';
+import { useJaktlag } from '../context/JaktlagContext';
 import InfoRad from '../components/InfoRad';
 import VaerKort from '../components/VaerKort';
 import Knapp from '../components/Knapp';
@@ -20,6 +21,7 @@ import { farger, rom, tekst, radius } from '../theme/theme';
 export default function LoggDetaljScreen({ route, navigation }: LoggSkjermProps<'LoggDetalj'>) {
   const { id } = route.params;
   const { bruker } = useAuth();
+  const { navnFor } = useJaktlag();
   const [innlegg, setInnlegg] = useState<LoggInnlegg | null>(null);
   const [laster, setLaster] = useState(true);
   const [feil, setFeil] = useState('');
@@ -77,8 +79,14 @@ export default function LoggDetaljScreen({ route, navigation }: LoggSkjermProps<
     );
   }
 
-  // Forberedt for deling med laget: bare eieren får endre og slette.
+  // Innlegg delt av en lagkamerat kan leses, men bare eieren får endre og slette.
+  // RLS stopper det uansett i databasen – dette skjuler bare knappene.
   const erEier = innlegg.eierId === bruker?.id;
+  const deling = erEier
+    ? innlegg.deltMedLag
+      ? 'Delt med laget'
+      : 'Privat'
+    : `Delt av ${navnFor(innlegg.eierId) ?? 'en i laget'}`;
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.innhold}>
@@ -93,6 +101,7 @@ export default function LoggDetaljScreen({ route, navigation }: LoggSkjermProps<
 
       <View style={styles.kort}>
         <InfoRad etikett="Tidspunkt" verdi={formatDatoTid(innlegg.tidspunkt)} />
+        <InfoRad etikett="Synlig for" verdi={deling} />
         <InfoRad etikett="Art" verdi={innlegg.art} />
         <InfoRad etikett="Antall" verdi={innlegg.antall} />
         <InfoRad

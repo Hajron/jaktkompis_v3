@@ -20,6 +20,7 @@ export type FaneParams = {
   Kart: undefined;
   LoggFane: NavigatorScreenParams<LoggStackParams>;
   Vaer: NavigatorScreenParams<VaerStackParams>;
+  Laget: undefined;
   Profil: undefined;
 };
 

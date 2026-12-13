@@ -70,6 +70,7 @@ export type LoggInnlegg = {
   lat: number | null;
   lng: number | null;
   vaer: VaerOyeblikk | null;
+  deltMedLag: boolean;
 };
 
 // Det skjemaet sender inn. id og eierId settes av databasen, og alt annet
@@ -84,6 +85,7 @@ export type LoggInnData = {
   lat?: number | null;
   lng?: number | null;
   vaer?: VaerOyeblikk | null;
+  deltMedLag?: boolean;
 };
 
 // Gyldige ikonnavn i Ionicons. Skrivefeil i et ikonnavn blir da en kompileringsfeil.
@@ -130,4 +132,26 @@ export type Nedborvarsel = {
   maks: number; // høyeste intensitet i perioden, mm/t
   hentet: number;
   fraBuffer: boolean;
+};
+
+// --- Jaktlag ---
+
+export type Lagrolle = 'leder' | 'medlem';
+
+export type Profil = {
+  userId: string;
+  navn: string;
+};
+
+export type Jaktlag = {
+  id: string;
+  navn: string;
+  minRolle: Lagrolle;
+};
+
+export type Lagmedlem = {
+  userId: string;
+  navn: string;
+  rolle: Lagrolle;
+  medSiden: string;
 };

@@ -1,4 +1,6 @@
 import { useCallback, useState } from 'react';
+import { useAuth } from '../context/AuthContext';
+import { useJaktlag } from '../context/JaktlagContext';
 import { View, Text, FlatList, StyleSheet, Pressable, RefreshControl } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,9 +16,17 @@ import Laster from '../components/Laster';
 import FeilBoks from '../components/FeilBoks';
 import TomTilstand from '../components/TomTilstand';
 import NettBanner from '../components/NettBanner';
+import Segmentvelger from '../components/Segmentvelger';
 import { farger, rom, tekst, radius, hoyde } from '../theme/theme';
 
-// DEL 2: Read – liste over brukerens logginnlegg.
+type Visning = 'mine' | 'laget';
+
+const visninger: { verdi: Visning; tekst: string }[] = [
+  { verdi: 'mine', tekst: 'Mine' },
+  { verdi: 'laget', tekst: 'Delt i laget' },
+];
+
+// DEL 2: Read – liste over brukerens logginnlegg, og det lagkameratene har delt.
 export default function LoggScreen({ navigation }: LoggSkjermProps<'Logg'>) {
   const insets = useSafeAreaInsets();
   const [innlegg, setInnlegg] = useState<LoggInnlegg[]>([]);
@@ -24,6 +34,9 @@ export default function LoggScreen({ navigation }: LoggSkjermProps<'Logg'>) {
   const [oppdaterer, setOppdaterer] = useState(false);
   const [feil, setFeil] = useState('');
   const [fraLager, setFraLager] = useState<number | null>(null);
+  const [visning, setVisning] = useState<Visning>('mine');
+  const { bruker } = useAuth();
+  const { lag, navnFor } = useJaktlag();
 
   const hentInnlegg = useCallback(async () => {
     setFeil('');
@@ -65,13 +78,19 @@ export default function LoggScreen({ navigation }: LoggSkjermProps<'Logg'>) {
     return <Laster />;
   }
 
+  // Databasen gir både egne og delte innlegg. Lista deles i to her.
+  const viserLaget = lag !== null && visning === 'laget';
+  const synlige = innlegg.filter((i) =>
+    viserLaget ? i.eierId !== bruker?.id : i.eierId === bruker?.id
+  );
+
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <View style={styles.header}>
         <View style={styles.headerTekst}>
           <Text style={styles.tittel}>Jaktlogg</Text>
           <Text style={styles.undertittel}>
-            {innlegg.length === 1 ? '1 innlegg' : `${innlegg.length} innlegg`}
+            {synlige.length === 1 ? '1 innlegg' : `${synlige.length} innlegg`}
           </Text>
         </View>
 
@@ -92,12 +111,22 @@ export default function LoggScreen({ navigation }: LoggSkjermProps<'Logg'>) {
       ) : null}
       <FeilBoks melding={feil} onProvIgjen={hentInnlegg} style={styles.feilBoks} />
 
+      {lag ? (
+        <Segmentvelger
+          valg={visninger}
+          valgt={visning}
+          onEndre={setVisning}
+          style={styles.feilBoks}
+        />
+      ) : null}
+
       <FlatList
-        data={innlegg}
+        data={synlige}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => (
           <LoggKort
             innlegg={item}
+            deltAv={viserLaget ? navnFor(item.eierId) : null}
             onTrykk={() => navigation.navigate('LoggDetalj', { id: item.id })}
           />
         )}
@@ -110,7 +139,12 @@ export default function LoggScreen({ navigation }: LoggSkjermProps<'Logg'>) {
         }
         ListEmptyComponent={
           // DEL 6: egen tilstand når det ikke finnes data
-          feil ? null : (
+          feil ? null : viserLaget ? (
+            <TomTilstand
+              ikon="people-outline"
+              tekst="Ingen i laget har delt innlegg ennå."
+            />
+          ) : (
             <TomTilstand
               ikon="book-outline"
               tekst="Ingen innlegg ennå. Trykk + for å skrive ditt første."

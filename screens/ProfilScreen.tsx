@@ -22,11 +22,13 @@ export default function ProfilScreen() {
   const hentInnlegg = useCallback(async () => {
     setFeil('');
     try {
-      setInnlegg(await hentLogg());
+      // Loggen inneholder også innlegg delt av laget. Her telles bare egne.
+      const alle = await hentLogg();
+      setInnlegg(alle.filter((i) => i.eierId === bruker?.id));
     } catch (e) {
       setFeil(feilmelding(e));
     }
-  }, []);
+  }, [bruker?.id]);
 
   useFocusEffect(
     useCallback(() => {

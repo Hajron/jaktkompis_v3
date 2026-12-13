@@ -1,6 +1,7 @@
 import { NavigationContainer } from '@react-navigation/native';
 
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { JaktlagProvider } from './context/JaktlagContext';
 import InnloggetNavigator from './navigation/InnloggetNavigator';
 import LoggInnScreen from './screens/LoggInnScreen';
 import Laster from './components/Laster';
@@ -30,8 +31,11 @@ function Rot() {
   }
 
   return (
-    <NavigationContainer>
-      <InnloggetNavigator />
-    </NavigationContainer>
+    // JaktlagProvider ligger bare rundt den innloggede delen: den trenger en bruker.
+    <JaktlagProvider>
+      <NavigationContainer>
+        <InnloggetNavigator />
+      </NavigationContainer>
+    </JaktlagProvider>
   );
 }

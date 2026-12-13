@@ -8,6 +8,7 @@ import LoggDetaljScreen from '../screens/LoggDetaljScreen';
 import LoggSkjemaScreen from '../screens/LoggSkjemaScreen';
 import VaerScreen from '../screens/VaerScreen';
 import FarevarselScreen from '../screens/FarevarselScreen';
+import LagetScreen from '../screens/LagetScreen';
 import ProfilScreen from '../screens/ProfilScreen';
 import { farger, rom, tekst } from '../theme/theme';
 import type { FaneParams, LoggStackParams, VaerStackParams } from './typer';
@@ -66,7 +67,7 @@ function VaerStack() {
 // Ikon for hver fane. Fylt ikon når fanen er valgt, omriss ellers.
 // «as const» gjør `${navn}-outline` til en fast type (f.eks. 'map-outline'),
 // så kompilatoren kan sjekke at ikonet finnes.
-type FaneIkon = 'map' | 'book' | 'partly-sunny' | 'person';
+type FaneIkon = 'map' | 'book' | 'partly-sunny' | 'people' | 'person';
 
 function fanIkon(navn: FaneIkon) {
   return ({ color, size, focused }: { color: string; size: number; focused: boolean }) => (
@@ -104,6 +105,11 @@ export default function InnloggetNavigator() {
         name="Vaer"
         component={VaerStack}
         options={{ title: 'Vær', tabBarIcon: fanIkon('partly-sunny') }}
+      />
+      <Tab.Screen
+        name="Laget"
+        component={LagetScreen}
+        options={{ title: 'Laget', tabBarIcon: fanIkon('people') }}
       />
       <Tab.Screen
         name="Profil"

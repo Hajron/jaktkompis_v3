@@ -62,6 +62,13 @@ export function tilNorskFeil(
   return treff ? treff.melding : standard;
 }
 
+// Feil fra egne databasefunksjoner (raise exception i SQL) har kode P0001 og
+// en norsk melding skrevet for brukeren. Den vises som den er.
+export function tilNorskRpcFeil(error: SupabaseFeil | null | undefined): string {
+  if (error?.code === 'P0001' && error.message) return error.message;
+  return tilNorskFeil(error);
+}
+
 // I TypeScript er feilen i catch (e) av typen unknown – den kan i prinsippet være
 // hva som helst. Denne hjelperen gir alltid en tekst som kan vises.
 export function feilmelding(e: unknown): string {

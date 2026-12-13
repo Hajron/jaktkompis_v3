@@ -8,10 +8,13 @@ import type { LoggInnlegg } from '../typer';
 type LoggKortProps = {
   innlegg: LoggInnlegg;
   onTrykk: () => void;
+  deltAv?: string | null; // navnet på lagkameraten som delte innlegget
 };
 
-export default function LoggKort({ innlegg, onTrykk }: LoggKortProps) {
-  const detaljer = [formatDatoTid(innlegg.tidspunkt), innlegg.art].filter(Boolean).join(' · ');
+export default function LoggKort({ innlegg, onTrykk, deltAv }: LoggKortProps) {
+  const detaljer = [deltAv, formatDatoTid(innlegg.tidspunkt), innlegg.art]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <Pressable
@@ -30,7 +33,10 @@ export default function LoggKort({ innlegg, onTrykk }: LoggKortProps) {
         <Text style={styles.detalj}>{detaljer}</Text>
       </View>
 
-      {/* Små ikoner viser om innlegget har posisjon og vær */}
+      {/* Små ikoner viser om innlegget er delt, og om det har posisjon og vær */}
+      {innlegg.deltMedLag ? (
+        <Ionicons name="people-outline" size={rom.m} color={farger.tekstSvak} style={styles.ikon} />
+      ) : null}
       {innlegg.lat != null ? (
         <Ionicons name="location-outline" size={rom.m} color={farger.tekstSvak} style={styles.ikon} />
       ) : null}
