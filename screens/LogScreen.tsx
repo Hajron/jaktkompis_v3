@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { useJaktlag } from '../context/TeamContext';
+import { useTeam } from '../context/TeamContext';
 import { View, Text, FlatList, StyleSheet, Pressable, RefreshControl } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -36,7 +36,7 @@ export default function LogScreen({ navigation }: LogScreenProps<'LogList'>) {
   const [fromStorage, setFromStorage] = useState<number | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>('mine');
   const { user } = useAuth();
-  const { team, nameFor } = useJaktlag();
+  const { team, nameFor } = useTeam();
 
   const loadEntries = useCallback(async () => {
     setErrorMessage('');
@@ -67,7 +67,7 @@ export default function LogScreen({ navigation }: LogScreenProps<'LogList'>) {
     }, [loadEntries])
   );
 
-  async function dragForAOppdatere() {
+  async function pullToRefresh() {
     setRefreshing(true);
     await loadEntries();
     setRefreshing(false);
@@ -132,7 +132,7 @@ export default function LogScreen({ navigation }: LogScreenProps<'LogList'>) {
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            onRefresh={dragForAOppdatere}
+            onRefresh={pullToRefresh}
             tintColor={colors.accent}
           />
         }

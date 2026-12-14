@@ -7,7 +7,7 @@ import type { LogEntry } from '../types';
 import type { LogScreenProps } from '../navigation/types';
 import { formatDateTime, formatPosition } from '../lib/format';
 import { useAuth } from '../context/AuthContext';
-import { useJaktlag } from '../context/TeamContext';
+import { useTeam } from '../context/TeamContext';
 import InfoRow from '../components/InfoRow';
 import WeatherCard from '../components/WeatherCard';
 import Button from '../components/Button';
@@ -19,7 +19,7 @@ import { colors, spacing, typography, radius } from '../theme/theme';
 export default function LogDetailScreen({ route, navigation }: LogScreenProps<'LogDetail'>) {
   const { id } = route.params;
   const { user } = useAuth();
-  const { nameFor } = useJaktlag();
+  const { nameFor } = useTeam();
   const [entry, setEntry] = useState<LogEntry | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');

@@ -32,7 +32,7 @@ type MetPoint = {
   };
 };
 
-type MetAlert = {
+type MetForecast = {
   properties?: { timeseries?: MetPoint[] };
 };
 
@@ -127,7 +127,7 @@ function buildDays(series: MetPoint[]): DayForecast[] {
 // Locationforecast 2.0 complete (eneste med min/maks): nå, timer og dager.
 export async function fetchWeather(lat: number, lng: number): Promise<WeatherData> {
   const url = `${MET_URL}/locationforecast/2.0/complete?lat=${roundCoordinate(lat)}&lon=${roundCoordinate(lng)}`;
-  const { data, fetchedAt, expiresAt, fromCache } = await fetchJson<MetAlert>(url);
+  const { data, fetchedAt, expiresAt, fromCache } = await fetchJson<MetForecast>(url);
   const series = data?.properties?.timeseries;
 
   if (!series || series.length === 0) {

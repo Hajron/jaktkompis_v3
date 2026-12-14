@@ -9,7 +9,7 @@ import { getMyPosition } from '../lib/location';
 import { fetchAlerts } from '../lib/alerts';
 import { shareMyPosition, fetchSharedPositions, deleteMyPosition } from '../lib/sharedPositions';
 import { useAuth } from '../context/AuthContext';
-import { useJaktlag } from '../context/TeamContext';
+import { useTeam } from '../context/TeamContext';
 import { formatDateTime, formatTime, formatTimeAgo } from '../lib/format';
 import { getErrorMessage } from '../lib/errors';
 import { LOG_KEY, loadLocal } from '../lib/storage';
@@ -54,7 +54,7 @@ export default function MapScreen({ navigation }: TabScreenProps<'MapTab'>) {
   // Punktet brukeren har holdt fingeren på, for å se været der.
   const [selectedPoint, setSelectedPoint] = useState<Position | null>(null);
   const { user } = useAuth();
-  const { team, nameFor } = useJaktlag();
+  const { team, nameFor } = useTeam();
   const [sharedPositions, setSharedPositions] = useState<SharedPosition[]>([]);
   const [sharing, setSharing] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');

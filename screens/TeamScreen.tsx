@@ -6,7 +6,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
-import { useJaktlag } from '../context/TeamContext';
+import { useTeam } from '../context/TeamContext';
 import { fetchInviteCode, createInviteCode } from '../lib/team';
 import { getErrorMessage } from '../lib/errors';
 import { formatDate } from '../lib/format';
@@ -22,7 +22,7 @@ const CODE_LENGTH = 6;
 // Jaktlag i tre trinn: navn → opprett/bli med (samtykke) → laget.
 export default function TeamScreen() {
   const insets = useSafeAreaInsets();
-  const { profile, team, loading, error: errorMessage, reload } = useJaktlag();
+  const { profile, team, loading, error: errorMessage, reload } = useTeam();
   const [refreshing, setRefreshing] = useState(false);
 
   // Henter på nytt når fanen åpnes, så nye medlemmer vises.
@@ -32,7 +32,7 @@ export default function TeamScreen() {
     }, [reload])
   );
 
-  async function dragForAOppdatere() {
+  async function pullToRefresh() {
     setRefreshing(true);
     await reload();
     setRefreshing(false);
@@ -48,7 +48,7 @@ export default function TeamScreen() {
       contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.l }]}
       keyboardShouldPersistTaps="handled"
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={dragForAOppdatere} tintColor={colors.accent} />
+        <RefreshControl refreshing={refreshing} onRefresh={pullToRefresh} tintColor={colors.accent} />
       }
     >
       <Text style={styles.title}>{team ? team.name : 'Jaktlag'}</Text>
@@ -67,7 +67,7 @@ export default function TeamScreen() {
 
 // Trinn 1: navnet som vises for de andre i laget.
 function NameForm() {
-  const { profile, saveName } = useJaktlag();
+  const { profile, saveName } = useTeam();
   const [name, setName] = useState(profile?.name ?? '');
   const [errorMessage, setErrorMessage] = useState('');
   const [saving, setSaving] = useState(false);
@@ -114,7 +114,7 @@ function NameForm() {
 
 // Trinn 2: opprett et nytt lag eller bli med i et med kode. Samtykke kreves for begge.
 function ChooseTeam() {
-  const { create, join } = useJaktlag();
+  const { create, join } = useTeam();
   const [teamName, setTeamName] = useState('');
   const [code, setCode] = useState('');
   const [consent, setConsent] = useState(false);
@@ -224,7 +224,7 @@ function ChooseTeam() {
 // Trinn 3: laget.
 function TeamView() {
   const { user } = useAuth();
-  const { team, members, leave } = useJaktlag();
+  const { team, members, leave } = useTeam();
   const isLeader = team?.myRole === 'leder';
   const [code, setCode] = useState<string | null>(null);
   const [codeError, setCodeError] = useState('');

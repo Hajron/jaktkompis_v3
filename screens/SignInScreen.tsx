@@ -20,7 +20,7 @@ export default function SignInScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [errorMessage, setErrorMessage] = useState<FormErrors>({});
+  const [errors, setErrors] = useState<FormErrors>({});
   const [serverError, setServerError] = useState('');
   const [emailExists, setEmailExists] = useState(false);
   const [info, setInfo] = useState('');
@@ -56,26 +56,26 @@ export default function SignInScreen() {
       }
     }
 
-    setErrorMessage(newErrors);
+    setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   }
 
   // Endret felt fjerner feilene som gjaldt det, også «e-posten finnes».
   function changeEmail(text: string) {
     setEmail(text);
-    setErrorMessage((old) => ({ ...old, email: undefined }));
+    setErrors((old) => ({ ...old, email: undefined }));
     setServerError('');
     setEmailExists(false);
   }
 
   function changePassword(text: string) {
     setPassword(text);
-    setErrorMessage((old) => ({ ...old, password: undefined, confirmPassword: undefined }));
+    setErrors((old) => ({ ...old, password: undefined, confirmPassword: undefined }));
   }
 
   function changeConfirmPassword(text: string) {
     setConfirmPassword(text);
-    setErrorMessage((old) => ({ ...old, confirmPassword: undefined }));
+    setErrors((old) => ({ ...old, confirmPassword: undefined }));
   }
 
   async function submit() {
@@ -123,7 +123,7 @@ export default function SignInScreen() {
     setMode(isSignUp ? 'signIn' : 'signUp');
     setPassword('');
     setConfirmPassword('');
-    setErrorMessage({});
+    setErrors({});
     setServerError('');
     setEmailExists(false);
     setInfo('');
@@ -146,7 +146,7 @@ export default function SignInScreen() {
           label="E-post"
           value={email}
           onChangeText={changeEmail}
-          error={errorMessage.email}
+          error={errors.email}
           placeholder="navn@eksempel.no"
           autoCapitalize="none"
           autoCorrect={false}
@@ -164,7 +164,7 @@ export default function SignInScreen() {
           label="Passord"
           value={password}
           onChangeText={changePassword}
-          error={errorMessage.password}
+          error={errors.password}
           placeholder={isSignUp ? `Minst ${MIN_PASSWORD} tegn` : 'Passord'}
           secureToggle
           autoCapitalize="none"
@@ -182,7 +182,7 @@ export default function SignInScreen() {
             label="Gjenta passord"
             value={confirmPassword}
             onChangeText={changeConfirmPassword}
-            error={errorMessage.confirmPassword}
+            error={errors.confirmPassword}
             placeholder="Skriv passordet en gang til"
             secureToggle
             autoCapitalize="none"

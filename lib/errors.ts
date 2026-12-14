@@ -1,7 +1,7 @@
 // DEL 1/6: feil fra Supabase og nettverket oversatt til forståelig norsk.
 
 // Feil fra Supabase (Auth og database). Alle felt er valgfrie.
-export type SupabaseFeil = {
+export type SupabaseError = {
   code?: string;
   name?: string;
   status?: number;
@@ -41,7 +41,7 @@ const messagesByText: { pattern: RegExp; message: string }[] = [
 ];
 
 export function toNorwegianError(
-  error: SupabaseFeil | null | undefined,
+  error: SupabaseError | null | undefined,
   fallback = 'Noe gikk galt. Prøv igjen.'
 ): string {
   if (!error) return fallback;
@@ -60,7 +60,7 @@ export function toNorwegianError(
 }
 
 // Feil fra egne databasefunksjoner (P0001) er allerede norske og vises direkte.
-export function toNorwegianRpcError(error: SupabaseFeil | null | undefined): string {
+export function toNorwegianRpcError(error: SupabaseError | null | undefined): string {
   if (error?.code === 'P0001' && error.message) return error.message;
   return toNorwegianError(error);
 }

@@ -7,7 +7,7 @@ import { getMyPosition } from '../lib/location';
 import { fetchWeather, createWeatherSnapshot } from '../lib/weather';
 import { formatPosition } from '../lib/format';
 import { getErrorMessage } from '../lib/errors';
-import { useJaktlag } from '../context/TeamContext';
+import { useTeam } from '../context/TeamContext';
 import type { LogEntryInput, LogEntry, Position, WeatherSnapshot } from '../types';
 import type { LogScreenProps } from '../navigation/types';
 import WeatherCard from '../components/WeatherCard';
@@ -32,7 +32,7 @@ export default function LogFormScreen({ route, navigation }: LogScreenProps<'Log
   const [species, setSpecies] = useState('');
   const [harvested, setHarvested] = useState(false);
   const [sharedWithTeam, setSharedWithTeam] = useState(false);
-  const { team } = useJaktlag();
+  const { team } = useTeam();
   const [count, setCount] = useState(''); // tekst i feltet, gjøres om til tall ved lagring
   const [note, setNote] = useState('');
 

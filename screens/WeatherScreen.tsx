@@ -151,7 +151,7 @@ export default function WeatherScreen({ navigation, route }: WeatherScreenProps<
     navigation.setParams({ point: undefined });
   }
 
-  async function dragForAOppdatere() {
+  async function pullToRefresh() {
     setRefreshing(true);
     await loadWeather();
     setRefreshing(false);
@@ -166,7 +166,7 @@ export default function WeatherScreen({ navigation, route }: WeatherScreenProps<
       style={styles.container}
       contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.l }]}
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={dragForAOppdatere} tintColor={colors.accent} />
+        <RefreshControl refreshing={refreshing} onRefresh={pullToRefresh} tintColor={colors.accent} />
       }
     >
       <Text style={styles.title}>Været</Text>

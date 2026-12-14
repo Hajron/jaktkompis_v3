@@ -98,10 +98,10 @@ export function TeamProvider({ children }: { children: ReactNode }) {
   return <TeamContext.Provider value={value}>{children}</TeamContext.Provider>;
 }
 
-export function useJaktlag(): TeamValue {
+export function useTeam(): TeamValue {
   const value = useContext(TeamContext);
   if (!value) {
-    throw new Error('useJaktlag må brukes inne i <JaktlagProvider>');
+    throw new Error('useTeam må brukes inne i <JaktlagProvider>');
   }
   return value;
 }
