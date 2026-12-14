@@ -155,3 +155,12 @@ export type Lagmedlem = {
   rolle: Lagrolle;
   medSiden: string;
 };
+
+// En posisjon delt med laget. Tidspunktet settes av serveren.
+export type DeltPosisjon = {
+  userId: string;
+  lat: number;
+  lng: number;
+  noyaktighet: number | null; // meter
+  delt: string;
+};

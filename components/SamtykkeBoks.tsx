@@ -21,6 +21,7 @@ export default function SamtykkeBoks({ godtatt, onEndre, feil, style }: Samtykke
       <Text style={styles.tekst}>
         • Navnet ditt, og at du er med i laget.{'\n'}
         • Logginnlegg du selv velger å dele, med tid, art og eventuelt posisjon.{'\n'}
+        • Posisjonen din, men bare når du selv trykker «Del posisjon», med tidspunkt.{'\n'}
         • Private innlegg er fortsatt bare dine.{'\n'}
         Du kan forlate laget når som helst. Da blir alle innleggene dine private igjen.
       </Text>

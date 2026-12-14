@@ -52,6 +52,14 @@ export function formatDatoTid(tid: Tidspunkt): string {
   return `${formatDato(tid)} kl. ${formatKlokkeslett(tid)}`;
 }
 
+// «akkurat nå», «for 12 min siden», «for 3 t siden»
+export function formatSiden(tid: Tidspunkt): string {
+  const minutter = Math.floor((Date.now() - new Date(tid).getTime()) / 60000);
+  if (minutter < 1) return 'akkurat nå';
+  if (minutter < 60) return `for ${minutter} min siden`;
+  return `for ${Math.floor(minutter / 60)} t siden`;
+}
+
 // «59.91234, 10.75123»
 export function formatPosisjon(lat: number, lng: number): string {
   return `${lat.toFixed(5)}, ${lng.toFixed(5)}`;

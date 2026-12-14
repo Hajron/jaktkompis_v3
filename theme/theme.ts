@@ -13,6 +13,7 @@ export const farger = {
   aksentSvak: '#EEF1EA',
   varsel: '#B4552D',
   varselSvak: '#F8E8E0',
+  lag: '#2F6DB5', // lagkameratenes posisjoner på kartet
 } as const;
 
 // Avstandsskala i multipler av 4.
