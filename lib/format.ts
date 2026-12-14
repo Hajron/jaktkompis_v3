@@ -1,71 +1,70 @@
-// Formatering av datoer og tall for visning. Skrevet for hånd i stedet for
-// toLocaleString, så resultatet blir likt på iOS og Android.
+// Formatering for visning. Egen kode i stedet for toLocaleString, så iOS og Android blir like.
 
 // Et tidspunkt kan komme som ISO-tekst fra databasen/MET eller som millisekunder.
-type Tidspunkt = string | number;
+type Timestamp = string | number;
 
-const maneder = [
+const months = [
   'jan.', 'feb.', 'mars', 'apr.', 'mai', 'juni',
   'juli', 'aug.', 'sep.', 'okt.', 'nov.', 'des.',
 ];
 
-function toSifre(tall: number): string {
-  return String(tall).padStart(2, '0');
+function pad2(num: number): string {
+  return String(num).padStart(2, '0');
 }
 
 // «2026-12-13» i lokal tid. Brukes til å gruppere varselet per dag.
-export function lokalDato(tid: Tidspunkt): string {
-  const d = new Date(tid);
-  return `${d.getFullYear()}-${toSifre(d.getMonth() + 1)}-${toSifre(d.getDate())}`;
+export function localDate(time: Timestamp): string {
+  const d = new Date(time);
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 }
 
-const ukedager = ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag'];
+const weekdays = ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag'];
 
 // «I dag», «I morgen» eller «Tirsdag 15. des.» fra en dato som «2026-12-15».
-export function formatDagNavn(dato: string): string {
-  const [aar, maned, dag] = dato.split('-').map(Number);
-  const d = new Date(aar, maned - 1, dag);
-  const idag = new Date();
-  idag.setHours(0, 0, 0, 0);
-  const dagerFram = Math.round((d.getTime() - idag.getTime()) / (24 * 60 * 60 * 1000));
+export function formatDayName(date: string): string {
+  const [year, month, day] = date.split('-').map(Number);
+  const d = new Date(year, month - 1, day);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const daysAhead = Math.round((d.getTime() - today.getTime()) / (24 * 60 * 60 * 1000));
 
-  if (dagerFram === 0) return 'I dag';
-  if (dagerFram === 1) return 'I morgen';
-  const navn = ukedager[d.getDay()];
-  return `${navn[0].toUpperCase()}${navn.slice(1)} ${d.getDate()}. ${maneder[d.getMonth()]}`;
+  if (daysAhead === 0) return 'I dag';
+  if (daysAhead === 1) return 'I morgen';
+  const name = weekdays[d.getDay()];
+  return `${name[0].toUpperCase()}${name.slice(1)} ${d.getDate()}. ${months[d.getMonth()]}`;
 }
 
 // «12. des. 2026»
-export function formatDato(tid: Tidspunkt): string {
-  const d = new Date(tid);
-  return `${d.getDate()}. ${maneder[d.getMonth()]} ${d.getFullYear()}`;
+export function formatDate(time: Timestamp): string {
+  const d = new Date(time);
+  return `${d.getDate()}. ${months[d.getMonth()]} ${d.getFullYear()}`;
 }
 
 // «08:33»
-export function formatKlokkeslett(tid: Tidspunkt): string {
-  const d = new Date(tid);
-  return `${toSifre(d.getHours())}:${toSifre(d.getMinutes())}`;
+export function formatTime(time: Timestamp): string {
+  const d = new Date(time);
+  return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 }
 
 // «12. des. 2026 kl. 08:33»
-export function formatDatoTid(tid: Tidspunkt): string {
-  return `${formatDato(tid)} kl. ${formatKlokkeslett(tid)}`;
+export function formatDateTime(time: Timestamp): string {
+  return `${formatDate(time)} kl. ${formatTime(time)}`;
 }
 
 // «akkurat nå», «for 12 min siden», «for 3 t siden»
-export function formatSiden(tid: Tidspunkt): string {
-  const minutter = Math.floor((Date.now() - new Date(tid).getTime()) / 60000);
-  if (minutter < 1) return 'akkurat nå';
-  if (minutter < 60) return `for ${minutter} min siden`;
-  return `for ${Math.floor(minutter / 60)} t siden`;
+export function formatTimeAgo(time: Timestamp): string {
+  const minutes = Math.floor((Date.now() - new Date(time).getTime()) / 60000);
+  if (minutes < 1) return 'akkurat nå';
+  if (minutes < 60) return `for ${minutes} min siden`;
+  return `for ${Math.floor(minutes / 60)} t siden`;
 }
 
 // «59.91234, 10.75123»
-export function formatPosisjon(lat: number, lng: number): string {
+export function formatPosition(lat: number, lng: number): string {
   return `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
 }
 
 // «3,4» – norsk desimalkomma, én desimal
-export function formatDesimal(tall: number): string {
-  return tall.toFixed(1).replace('.', ',');
+export function formatDecimal(num: number): string {
+  return num.toFixed(1).replace('.', ',');
 }

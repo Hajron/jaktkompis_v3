@@ -1,41 +1,38 @@
 import { NavigationContainer } from '@react-navigation/native';
 
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { JaktlagProvider } from './context/JaktlagContext';
-import InnloggetNavigator from './navigation/InnloggetNavigator';
-import LoggInnScreen from './screens/LoggInnScreen';
-import Laster from './components/Laster';
+import { TeamProvider } from './context/TeamContext';
+import SignedInNavigator from './navigation/SignedInNavigator';
+import SignInScreen from './screens/SignInScreen';
+import Loading from './components/Loading';
 
-// App legger AuthProvider rundt alt. Selve valget av skjerm skjer i Rot,
-// fordi useAuth() bare virker i komponenter som ligger INNI provideren.
+// AuthProvider rundt alt. Root ligger inni, fordi useAuth() bare virker under provideren.
 export default function App() {
   return (
     <AuthProvider>
-      <Rot />
+      <Root />
     </AuthProvider>
   );
 }
 
-function Rot() {
-  // DEL 1: innloggede og ikke-innloggede brukere skilles her.
-  // Ingen skjerm navigerer selv ved inn- eller utlogging – når økten endres,
-  // tegnes Rot på nytt og velger riktig gren.
-  const { session, laster } = useAuth();
+function Root() {
+  // DEL 1: innlogget eller ikke avgjøres her. Når økten endres, tegnes Root på nytt.
+  const { session, loading } = useAuth();
 
-  if (laster) {
-    return <Laster />;
+  if (loading) {
+    return <Loading />;
   }
 
   if (!session) {
-    return <LoggInnScreen />;
+    return <SignInScreen />;
   }
 
   return (
-    // JaktlagProvider ligger bare rundt den innloggede delen: den trenger en bruker.
-    <JaktlagProvider>
+    // TeamProvider ligger bare rundt den innloggede delen: den trenger en bruker.
+    <TeamProvider>
       <NavigationContainer>
-        <InnloggetNavigator />
+        <SignedInNavigator />
       </NavigationContainer>
-    </JaktlagProvider>
+    </TeamProvider>
   );
 }

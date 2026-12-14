@@ -1,78 +1,76 @@
-import { MET_URL, avrund, hentJson } from './met';
-import type { Nedborpunkt, Nedborvarsel, Posisjon, Radardekning } from '../typer';
+import { MET_URL, roundCoordinate, fetchJson } from './met';
+import type { PrecipitationPoint, PrecipitationForecast, Position, RadarCoverage } from '../types';
 
-// Live nedbør fra MET Norway (Nowcast 2.0): radarbasert nedbør hvert 5. minutt,
-// knapt to timer fram. Oppdateres av MET hvert 5. minutt og finnes bare i Norden.
-// Der radaren ikke dekker, mangler precipitation_rate – det må appen tåle.
+// Live nedbør fra MET (Nowcast 2.0), hvert 5. minutt knapt to timer fram. Kun Norden.
 
-type NowcastPunkt = {
+type NowcastPoint = {
   time: string;
   data: { instant: { details: { precipitation_rate?: number } } };
 };
 
-type NowcastSvar = {
+type NowcastResponse = {
   properties: {
     meta: { radar_coverage?: string };
-    timeseries: NowcastPunkt[];
+    timeseries: NowcastPoint[];
   };
 };
 
 // Under dette regnes det som opphold (mm/t). Fjerner støy fra radaren.
-const GRENSE = 0.1;
+const THRESHOLD = 0.1;
 
-function tilDekning(verdi: string | undefined): Radardekning {
-  if (verdi === 'ok') return 'ok';
-  if (verdi === 'temporarily unavailable') return 'midlertidig';
-  return 'ingen';
+function toCoverage(value: string | undefined): RadarCoverage {
+  if (value === 'ok') return 'ok';
+  if (value === 'temporarily unavailable') return 'unavailable';
+  return 'none';
 }
 
 // Minutter fra nå, rundet til nærmeste 5.
-function minutterTil(tidspunkt: string): number {
-  const minutter = (Date.parse(tidspunkt) - Date.now()) / 60000;
-  return Math.max(5, Math.round(minutter / 5) * 5);
+function minutesUntil(time: string): number {
+  const minutes = (Date.parse(time) - Date.now()) / 60000;
+  return Math.max(5, Math.round(minutes / 5) * 5);
 }
 
 // Lager én setning brukeren kan lese på et blikk.
-export function lagOppsummering(punkter: Nedborpunkt[]): string {
-  if (punkter.length === 0) return 'Ingen nedbørsdata for denne posisjonen.';
+export function buildSummary(points: PrecipitationPoint[]): string {
+  if (points.length === 0) return 'Ingen nedbørsdata for denne posisjonen.';
 
-  const vatt = (p: Nedborpunkt) => p.mmPerTime >= GRENSE;
+  const isWet = (p: PrecipitationPoint) => p.mmPerHour >= THRESHOLD;
 
-  if (vatt(punkter[0])) {
-    const opphold = punkter.find((p) => !vatt(p));
-    return opphold
-      ? `Nedbør nå. Opphold om ca. ${minutterTil(opphold.tidspunkt)} min.`
+  if (isWet(points[0])) {
+    const dry = points.find((p) => !isWet(p));
+    return dry
+      ? `Nedbør nå. Opphold om ca. ${minutesUntil(dry.time)} min.`
       : 'Nedbør nå og de neste to timene.';
   }
 
-  const nedbor = punkter.find(vatt);
-  return nedbor
-    ? `Nedbør om ca. ${minutterTil(nedbor.tidspunkt)} min.`
+  const precipitation = points.find(isWet);
+  return precipitation
+    ? `Nedbør om ca. ${minutesUntil(precipitation.time)} min.`
     : 'Opphold de neste to timene.';
 }
 
-export async function hentNedbor(posisjon: Posisjon): Promise<Nedborvarsel> {
-  const { data, hentet, fraBuffer } = await hentJson<NowcastSvar>(
-    `${MET_URL}/nowcast/2.0/complete?lat=${avrund(posisjon.lat)}&lon=${avrund(posisjon.lng)}`
+export async function fetchPrecipitation(position: Position): Promise<PrecipitationForecast> {
+  const { data, fetchedAt, fromCache } = await fetchJson<NowcastResponse>(
+    `${MET_URL}/nowcast/2.0/complete?lat=${roundCoordinate(position.lat)}&lon=${roundCoordinate(position.lng)}`
   );
 
-  const dekning = tilDekning(data?.properties?.meta?.radar_coverage);
+  const coverage = toCoverage(data?.properties?.meta?.radar_coverage);
 
   // Bare punkter som faktisk har en nedbørsverdi tas med.
-  const punkter: Nedborpunkt[] = [];
+  const points: PrecipitationPoint[] = [];
   for (const p of data?.properties?.timeseries ?? []) {
-    const verdi = p.data?.instant?.details?.precipitation_rate;
-    if (typeof verdi === 'number') {
-      punkter.push({ tidspunkt: p.time, mmPerTime: verdi });
+    const value = p.data?.instant?.details?.precipitation_rate;
+    if (typeof value === 'number') {
+      points.push({ time: p.time, mmPerHour: value });
     }
   }
 
   return {
-    dekning,
-    punkter: dekning === 'ok' ? punkter : [],
-    oppsummering: dekning === 'ok' ? lagOppsummering(punkter) : '',
-    maks: Math.max(0, ...punkter.map((p) => p.mmPerTime)),
-    hentet,
-    fraBuffer,
+    coverage,
+    points: coverage === 'ok' ? points : [],
+    summary: coverage === 'ok' ? buildSummary(points) : '',
+    max: Math.max(0, ...points.map((p) => p.mmPerHour)),
+    fetchedAt,
+    fromCache,
   };
 }

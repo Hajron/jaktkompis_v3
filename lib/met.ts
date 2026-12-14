@@ -1,76 +1,64 @@
-// Felles henting fra MET Norway (api.met.no). Brukes av vær, farevarsler og
-// live nedbør, så reglene fra MET bare er skrevet ett sted.
-//
-// Vilkår som koden følger:
-//  - User-Agent med appnavn og kontaktinfo på hver forespørsel (ellers 403).
-//  - Koordinater med maks 4 desimaler. Vi bruker 3 (ca. 100 m) – nøyaktig nok
-//    for vær, og gir flere treff i hurtigbufferen.
-//  - Ikke spør på nytt før tidspunktet i Expires-headeren.
-// Data fra MET er lisensiert CC BY 4.0 og krediteres i appen.
+// Felles henting fra MET: User-Agent, maks 3 desimaler, hurtigbuffer til Expires. CC BY 4.0.
 
 export const MET_URL = process.env.EXPO_PUBLIC_MET_URL;
 const USER_AGENT = process.env.EXPO_PUBLIC_MET_USER_AGENT;
 
-const NETTVERKSFEIL = 'Får ikke kontakt med MET. Sjekk nettforbindelsen og prøv igjen.';
+const NETWORK_ERROR = 'Får ikke kontakt med MET. Sjekk nettforbindelsen og prøv igjen.';
 
-// Ett svar i hurtigbufferen. data er unknown fordi bufferen brukes til flere
-// endepunkter – typen settes av den som henter (hentJson<T>).
-type Lagret = {
+// Ett svar i hurtigbufferen. Typen settes av den som henter (fetchJson<T>).
+type CacheEntry = {
   data: unknown;
-  utloper: number;
-  hentet: number;
+  expiresAt: number;
+  fetchedAt: number;
 };
 
-export type Hentet<T> = {
+export type Fetched<T> = {
   data: T;
-  utloper: number;
-  hentet: number;
-  fraBuffer: boolean;
+  expiresAt: number;
+  fetchedAt: number;
+  fromCache: boolean;
 };
 
 // Svar huskes til de utløper (Expires), så vi ikke spør MET unødvendig ofte.
-const hurtigbuffer = new Map<string, Lagret>();
+const cache = new Map<string, CacheEntry>();
 
-export function avrund(grader: number): number {
-  return Number(grader.toFixed(3));
+export function roundCoordinate(degrees: number): number {
+  return Number(degrees.toFixed(3));
 }
 
-// fetch kaster BARE ved nettverksbrudd – svar som 403 eller 500 må sjekkes med
-// response.ok. Returnerer også når dataene ble hentet, når de utløper og om de
-// kom fra hurtigbufferen, så skjermen kan vise hvor ferske de er.
-// <T> er en generisk type: den som kaller, bestemmer hvilken form svaret har.
-export async function hentJson<T>(url: string): Promise<Hentet<T>> {
+// fetch kaster bare ved nettverksbrudd, så response.ok sjekkes. <T> = svarets form.
+export async function fetchJson<T>(url: string): Promise<Fetched<T>> {
   if (!MET_URL || !USER_AGENT) {
     throw new Error('MET er ikke satt opp. Sjekk EXPO_PUBLIC_MET_* i .env.');
   }
 
-  const lagret = hurtigbuffer.get(url);
-  if (lagret && Date.now() < lagret.utloper) {
-    return { ...lagret, data: lagret.data as T, fraBuffer: true };
+  const stored = cache.get(url);
+  if (stored && Date.now() < stored.expiresAt) {
+    return { ...stored, data: stored.data as T, fromCache: true };
   }
 
-  let svar: Response;
+  let response: Response;
   try {
-    svar = await fetch(url, {
+    response = await fetch(url, {
       headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
     });
   } catch {
-    throw new Error(NETTVERKSFEIL);
+    throw new Error(NETWORK_ERROR);
   }
 
-  if (!svar.ok) {
-    if (svar.status === 403) {
+  if (!response.ok) {
+    if (response.status === 403) {
       throw new Error('MET avviste forespørselen. Prøv igjen senere.');
     }
-    if (svar.status === 429) {
+    if (response.status === 429) {
       throw new Error('MET får for mange forespørsler akkurat nå. Prøv igjen om litt.');
     }
-    throw new Error(`MET svarte med en feil (${svar.status}). Prøv igjen senere.`);
+    throw new Error(`MET svarte med en feil (${response.status}). Prøv igjen senere.`);
   }
 
-  const data = (await svar.json()) as T;
-  const utloper = Date.parse(svar.headers.get('expires') ?? '') || Date.now() + 10 * 60 * 1000;
-  const resultat: Lagret = { data, utloper, hentet: Date.now() };
-  hurtigbuffer.set(url, resultat);
-  return { data, utloper, hentet: resultat.hentet, fraBuffer: false };
+  const data = (await response.json()) as T;
+  const expiresAt = Date.parse(response.headers.get('expires') ?? '') || Date.now() + 10 * 60 * 1000;
+  const result: CacheEntry = { data, expiresAt, fetchedAt: Date.now() };
+  cache.set(url, result);
+  return { data, expiresAt, fetchedAt: result.fetchedAt, fromCache: false };
 }

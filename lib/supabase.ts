@@ -5,8 +5,7 @@ import { createClient } from '@supabase/supabase-js';
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
 
-// Verdiene er string | undefined. Mangler de, er det bedre å stoppe med en
-// tydelig melding enn at appen feiler på en uforståelig måte senere.
+// Stopp tidlig med tydelig melding hvis .env mangler verdier.
 if (!supabaseUrl || !supabaseAnonKey) {
   throw new Error('Mangler EXPO_PUBLIC_SUPABASE_URL eller EXPO_PUBLIC_SUPABASE_ANON_KEY i .env');
 }

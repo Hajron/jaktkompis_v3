@@ -123,12 +123,12 @@ RLS sørger for at en bruker bare kan se og endre sine egne innlegg.
 
 ```
 App.js                 AuthProvider og valg mellom innlogging og appen
-context/               AuthContext (økt, bruker, loggUt)
+context/               AuthContext (økt, signOut) og TeamContext (profil, lag, medlemmer)
 navigation/            Bunnmeny, stack og typene for skjermparametere
 screens/               Én fil per skjerm
-components/            Gjenbrukbare komponenter (Felt, Knapp, FeilBoks, VaerKort …)
+components/            Gjenbrukbare komponenter (TextField, Button, ErrorBox, WeatherCard …)
 lib/                   All kontakt med Supabase, MET og GPS, pluss formatering
-typer/                 Datamodellene (LoggInnlegg, VaerPunkt …) og miljøvariablene
+types/                 Datamodellene (LogEntry, WeatherPoint …) og miljøvariablene
 theme/                 Farger, avstander og typografi
 supabase/              SQL for databasen
 ```

@@ -1,67 +1,62 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
-import { tomLager } from '../lib/lager';
+import { clearLocal } from '../lib/storage';
 
-// DEL 1: Én felles kilde for innloggingstilstanden.
-// Provideren legges rundt hele appen i App.js. Alle komponenter under den
-// kan hente økt og bruker med useAuth(), uten at det sendes som props.
-// Det alle som bruker useAuth() får tilgang til.
-type AuthVerdi = {
+// DEL 1: felles innloggingstilstand, hentes med useAuth().
+type AuthValue = {
   session: Session | null;
-  bruker: User | null;
-  laster: boolean;
-  loggUt: () => Promise<void>;
+  user: User | null;
+  loading: boolean;
+  signOut: () => Promise<void>;
 };
 
 // null som startverdi: utenfor AuthProvider finnes det ingen verdi.
-const AuthContext = createContext<AuthVerdi | null>(null);
+const AuthContext = createContext<AuthValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
-  const [laster, setLaster] = useState(true);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Henter økten som Supabase har lagret i AsyncStorage.
-    // Det er dette som gjør at innloggingen huskes når appen startes på nytt.
+    // Lagret økt fra AsyncStorage, så innloggingen huskes.
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
-      setLaster(false);
+      setLoading(false);
     });
 
-    // Lytter på innlogging, utlogging og fornyet token.
-    // Skjermene navigerer aldri selv – de endrer bare økten, og App.js reagerer.
+    // Lytter på inn-/utlogging. Skjermene navigerer ikke selv, App reagerer.
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_hendelse, nySession) => {
-      setSession(nySession);
+    } = supabase.auth.onAuthStateChange((_event, newSession) => {
+      setSession(newSession);
     });
 
     // Opprydding når provideren fjernes, ellers blir lytteren liggende.
     return () => subscription.unsubscribe();
   }, []);
 
-  async function loggUt(): Promise<void> {
+  async function signOut(): Promise<void> {
     const { error } = await supabase.auth.signOut();
     if (error) throw new Error('Kunne ikke logge ut. Prøv igjen.');
-    await tomLager(); // lagret vær og logg skal ikke vises for neste bruker
+    await clearLocal(); // lagret vær og logg skal ikke vises for neste bruker
   }
 
-  const verdi: AuthVerdi = {
+  const value: AuthValue = {
     session,
-    bruker: session?.user ?? null,
-    laster,
-    loggUt,
+    user: session?.user ?? null,
+    loading,
+    signOut,
   };
 
-  return <AuthContext.Provider value={verdi}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 // Egen hook, så skjermene slipper å importere både useContext og AuthContext.
-export function useAuth(): AuthVerdi {
-  const verdi = useContext(AuthContext);
-  if (!verdi) {
+export function useAuth(): AuthValue {
+  const value = useContext(AuthContext);
+  if (!value) {
     throw new Error('useAuth må brukes inne i <AuthProvider>');
   }
-  return verdi;
+  return value;
 }
