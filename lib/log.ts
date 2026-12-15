@@ -4,7 +4,7 @@ import type { LogEntryInput, LogEntry, WeatherSnapshot } from '../types';
 
 // DEL 2: datalaget for jaktloggen. Gjør Supabase sitt { data, error } om til norske Error.
 
-// Værdata i kolonnen vaer (jsonb). Feltnavnene tilhører databasen og endres ikke.
+// Værdata i kolonnen `vaer` (jsonb). Feltnavnene tilhører databasen og endres ikke.
 type WeatherJson = {
   temperatur: number;
   vindstyrke: number;

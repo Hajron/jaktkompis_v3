@@ -26,7 +26,7 @@ export type WeatherPoint = WeatherValues & {
   time: string;
 };
 
-// Det som lagres på et logginnlegg (kolonnen vaer, jsonb).
+// Det som lagres på et logginnlegg (kolonnen `vaer`, jsonb).
 export type WeatherSnapshot = WeatherValues & {
   fetchedAt: string;
 };

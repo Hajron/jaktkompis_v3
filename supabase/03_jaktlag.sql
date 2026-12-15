@@ -73,7 +73,7 @@ language sql stable security definer set search_path = public as $$
   )
 $$;
 
--- 6 tegn uten forvekslbare tegn (ikke O/0 eller I/1).
+-- 6 tegn, uten tegn som kan forveksles (ikke O/0 eller I/1).
 create or replace function lag_kode() returns text
 language sql volatile set search_path = public as $$
   select string_agg(substr(t.tegn, 1 + floor(random() * length(t.tegn))::int, 1), '')
